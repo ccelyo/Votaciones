@@ -40,7 +40,7 @@ scaling-patterns/                     ← nombres exactos de la guía (§4)
 
 docs/lab7-scalability/
 ├── README.md                         ← este documento
-├── l7_X.md                           ← borrador del entregable (guía §10)
+├── l7_2c.md                          ← borrador del entregable (guía §10)
 ├── .gitignore                        ← evidencias que no se versionan (ver «Evidencias excluidas»)
 ├── datos-vistas-arquitectura.md      ← insumos para las vistas C&C y de despliegue
 ├── run-functional-tests.sh           ← pruebas funcionales (§8, §9.1–9.3, §9.5, §9.6)
@@ -235,7 +235,7 @@ Ejecución del 29-11-2026, 02:28–02:31 (-05:00). Salidas originales en [`evide
 2. **El tiempo de respuesta lo domina un `sleep`.** `processing_ms` sigue una distribución uniforme entre 50 y 300 ms, con media de 175 ms; el resto (~11 ms) es la sobrecarga de red, Nginx y Flask. Un `time.sleep` no consume CPU y libera el GIL.
 3. **Flask atiende las peticiones en paralelo.** El servidor de desarrollo de Flask es multihilo, así que cada réplica atiende sus peticiones simultáneas en hilos separados. Con 3 réplicas cada una tiene ~3,3 en curso; con 2, ~5. Ninguna se satura: la CPU por réplica fue del 3–8 %. Con 10 peticiones concurrentes y este backend, probablemente **una sola réplica** daría un throughput similar. No se midió.
 4. **Recursos compartidos.** Generador, balanceador y réplicas comparten una VM de 12 vCPU en un portátil que ya tenía el 73 % de CPU ocupado por otros procesos. Añadir réplicas en el mismo equipo no añade hardware. El beneficio de *k × N* de la guía (§2.3) supone réplicas en nodos distintos, o una réplica individual saturada.
-5. **La diferencia que sí aparece en B se explica por el reintento de Nginx hacia `backend_3`, no por falta de capacidad.** Ver la sección siguiente.
+5. **Según la estimación de la sección siguiente, la diferencia que aparece en B es atribuible en su mayor parte al reintento de Nginx hacia `backend_3`, no a falta de capacidad.**
 
 ### ¿Son comparables las corridas A y B?
 
@@ -276,7 +276,7 @@ Por tanto, **un reintento por corrida es consecuencia del espaciado del procedim
 
 El throughput se estima quitando ≈0,3 s al tiempo total. El reintento ocupa ~3,0 s de más una de las 10 conexiones del cliente; como ocurrió al inicio, las otras 9 siguieron trabajando, y el retraso equivale a ≈3,0 s / 10 conexiones.
 
-Conclusión: el −5,4 % de throughput, el +5,8 % de tiempo por petición y el máximo ×10,8 de B se explican **casi por completo** por esa única petición de prueba por corrida. Descontándola, A y B son indistinguibles con esta carga. Es una estimación: depende de suponer que la petición de prueba no alargó el final de la corrida. Sin ella, `ab` no informa del segundo valor más alto de B, pero su p99 fue 300–302 ms, igual que el de A.
+Conclusión, a partir de la estimación: el −5,4 % de throughput, el +5,8 % de tiempo por petición y el máximo ×10,8 de B serían atribuibles **casi por completo** a esa única petición de prueba por corrida. El máximo es la propia petición de prueba y sí está medido. Descontándola, A y B serían indistinguibles con esta carga. Es una estimación: depende de suponer que la petición de prueba no alargó el final de la corrida. Sin ella, `ab` no informa del segundo valor más alto de B, pero su p99 fue 300–302 ms, igual que el de A.
 
 Para observar la mejora en desempeño del escalamiento horizontal haría falta que una réplica sola se saturara. Opciones: trabajo que consuma CPU en lugar de `sleep`, un servidor con un solo worker sin hilos, una concurrencia mucho mayor o réplicas en máquinas distintas. Queda fuera del alcance de la guía y no se hizo.
 
