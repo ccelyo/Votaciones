@@ -1,0 +1,65 @@
+# Caída y recuperación de backend_3 (§8.1, §8.2) con Round Robin
+# 2026-11-29T02:34:32-05:00
+
+ Container load-balancer Recreate 
+ Container load-balancer Recreated 
+ Container load-balancer Starting 
+ Container load-balancer Started 
+--- docker logs load-balancer (tail)
+/docker-entrypoint.sh: Sourcing /docker-entrypoint.d/15-local-resolvers.envsh
+/docker-entrypoint.sh: Launching /docker-entrypoint.d/20-envsubst-on-templates.sh
+/docker-entrypoint.sh: Launching /docker-entrypoint.d/30-tune-worker-processes.sh
+/docker-entrypoint.sh: Configuration complete; ready for start up
+--- configuración activa:
+        # Round Robin is the default: no extra directive needed.
+        server backend_1:5000;
+        server backend_2:5000;
+        server backend_3:5000;
+
+--- IP de backend_3 antes: 172.19.0.3
+ Container backend_3 Stopping 
+ Container backend_3 Stopped 
+NAME            IMAGE                        COMMAND                  SERVICE         CREATED             STATUS             PORTS
+backend_1       lab7-scalability-backend_1   "python app.py"          backend_1       About an hour ago   Up About an hour   
+backend_2       lab7-scalability-backend_2   "python app.py"          backend_2       About an hour ago   Up About an hour   
+load-balancer   nginx:alpine                 "/docker-entrypoint.…"   load-balancer   7 seconds ago       Up 6 seconds       0.0.0.0:80->80/tcp, [::]:80->80/tcp
+
+--- §8.1 6 peticiones con backend_3 detenido (instancia, código HTTP, tiempo total s)
+backend_1 200 0.076230
+backend_2 200 0.137570
+backend_1 200 3.337758
+backend_2 200 0.297744
+backend_1 200 0.230644
+backend_2 200 0.058620
+
+--- 60 peticiones, concurrencia 10, backend_3 detenido
+HTTP      60 200
+
+ Container backend_3 Starting 
+ Container backend_3 Started 
+--- IP de backend_3 después: 172.19.0.3
+
+--- §8.2 9 peticiones inmediatamente después de reiniciar backend_3
+backend_1
+backend_2
+backend_1
+backend_2
+backend_1
+backend_2
+backend_1
+backend_2
+backend_1
+
+--- §8.2 9 peticiones 12 s después (pasado fail_timeout=10s)
+backend_2
+backend_1
+backend_2
+backend_3
+backend_1
+backend_2
+backend_3
+backend_1
+backend_2
+
+--- errores registrados por Nginx durante la caída
+      1 2026/11/29 07:34:44 [error] 30#30: *5 connect() failed (113: Host is unreachable) while connecting to upstream

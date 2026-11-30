@@ -1,0 +1,12 @@
+# Problema: INSTANCE_ID = socket.gethostname() devuelve el ID del contenedor (sin 'hostname:' en compose)
+2026-11-29T01:28:32-05:00
+{"instance":"21c88b4970ac","message":"Hello from the backend pool!","processing_ms":125.6}
+
+{"instance":"bbef8a5b4843","message":"Hello from the backend pool!","processing_ms":125.2}
+
+{"instance":"ba47019bc714","message":"Hello from the backend pool!","processing_ms":59.2}
+
+
+21c88b4970ac  backend_1
+bbef8a5b4843  backend_2
+ba47019bc714  backend_3

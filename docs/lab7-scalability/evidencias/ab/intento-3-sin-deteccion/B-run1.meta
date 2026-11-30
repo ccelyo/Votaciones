@@ -1,0 +1,15 @@
+inicio_utc=2026-11-29T07:23:48Z
+nginx_errores=10
+backend_1=150
+backend_2=150
+backend_3=0
+nginx: 2026/11/29 07:24:00 [error] 30#30: *2561 connect() failed (113: Host is unreachable) while connecting to upstream
+nginx: 2026/11/29 07:24:03 [error] 30#30: *2537 connect() failed (113: Host is unreachable) while connecting to upstream
+nginx: 2026/11/29 07:24:03 [error] 30#30: *2531 connect() failed (113: Host is unreachable) while connecting to upstream
+nginx: 2026/11/29 07:24:03 [error] 30#30: *2543 connect() failed (113: Host is unreachable) while connecting to upstream
+nginx: 2026/11/29 07:24:03 [error] 30#30: *2549 connect() failed (113: Host is unreachable) while connecting to upstream
+nginx: 2026/11/29 07:24:03 [error] 30#30: *2555 connect() failed (113: Host is unreachable) while connecting to upstream
+nginx: 2026/11/29 07:24:11 [error] 30#30: *2525 connect() failed (113: Host is unreachable) while connecting to upstream
+nginx: 2026/11/29 07:24:11 [error] 30#30: *2506 connect() failed (113: Host is unreachable) while connecting to upstream
+nginx: 2026/11/29 07:24:11 [error] 30#30: *2509 connect() failed (113: Host is unreachable) while connecting to upstream
+nginx: 2026/11/29 07:24:11 [error] 30#30: *2512 connect() failed (113: Host is unreachable) while connecting to upstream

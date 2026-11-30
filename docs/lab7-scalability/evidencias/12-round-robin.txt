@@ -1,0 +1,30 @@
+# Round Robin (§9.2): 9 peticiones secuenciales
+# 2026-11-29T02:33:25-05:00
+
+ Container load-balancer Running 
+--- docker logs load-balancer (tail)
+172.19.0.1 - - [29/Nov/2026:07:31:43 +0000] "GET /api/hello HTTP/1.1" 200 87 "-" "curl/8.17.0"
+172.19.0.1 - - [29/Nov/2026:07:31:44 +0000] "GET /api/hello HTTP/1.1" 200 88 "-" "curl/8.17.0"
+172.19.0.1 - - [29/Nov/2026:07:33:25 +0000] "GET /api/hello HTTP/1.1" 200 88 "-" "curl/8.17.0"
+172.19.0.1 - - [29/Nov/2026:07:33:25 +0000] "GET /api/status HTTP/1.1" 200 44 "-" "curl/8.17.0"
+--- configuración activa:
+        # Round Robin is the default: no extra directive needed.
+        server backend_1:5000;
+        server backend_2:5000;
+        server backend_3:5000;
+
+backend_3
+backend_1
+backend_2
+backend_3
+backend_1
+backend_2
+backend_3
+backend_1
+backend_2
+
+--- 300 peticiones, concurrencia 10 (referencia para comparar con least_conn)
+backend_1   100 peticiones ( 33.3 %)  ms medio  185.5
+backend_2   100 peticiones ( 33.3 %)  ms medio  185.4
+backend_3   100 peticiones ( 33.3 %)  ms medio  167.3
+total       300

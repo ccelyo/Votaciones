@@ -1,0 +1,7 @@
+inicio_utc=2026-11-29T07:14:36Z
+nginx_errores=2
+backend_1=139
+backend_2=140
+backend_3=0
+nginx: 2026/11/29 07:14:41 [error] 30#30: *3234 connect() failed (113: Host is unreachable) while connecting to upstream
+nginx: 2026/11/29 07:15:17 [error] 30#30: *3555 connect() failed (113: Host is unreachable) while connecting to upstream

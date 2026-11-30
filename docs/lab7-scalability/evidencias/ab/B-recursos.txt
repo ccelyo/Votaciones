@@ -1,0 +1,5 @@
+NAME            CPU %     MEM USAGE / LIMIT
+backend_1       7.48%     27.63MiB / 7.608GiB
+backend_2       5.66%     23.36MiB / 7.608GiB
+backend_3       0.00%     0B / 0B
+load-balancer   4.83%     6.656MiB / 7.608GiB

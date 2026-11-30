@@ -1,0 +1,34 @@
+# Least Connections (§6.2/§8.3)
+# 2026-11-29T02:33:46-05:00
+
+ Container load-balancer Recreate 
+ Container load-balancer Recreated 
+ Container load-balancer Starting 
+ Container load-balancer Started 
+--- docker logs load-balancer (tail)
+/docker-entrypoint.sh: Sourcing /docker-entrypoint.d/15-local-resolvers.envsh
+/docker-entrypoint.sh: Launching /docker-entrypoint.d/20-envsubst-on-templates.sh
+/docker-entrypoint.sh: Launching /docker-entrypoint.d/30-tune-worker-processes.sh
+/docker-entrypoint.sh: Configuration complete; ready for start up
+--- configuración activa:
+        least_conn; # Route to the replica with fewest active connections.
+        server backend_1:5000;
+        server backend_2:5000;
+        server backend_3:5000;
+
+--- 9 peticiones secuenciales (sin concurrencia todas tienen 0 conexiones activas)
+backend_1
+backend_2
+backend_3
+backend_1
+backend_2
+backend_3
+backend_1
+backend_2
+backend_3
+
+--- 300 peticiones, concurrencia 10
+backend_1    99 peticiones ( 33.0 %)  ms medio  180.3
+backend_2    98 peticiones ( 32.7 %)  ms medio  183.9
+backend_3   103 peticiones ( 34.3 %)  ms medio  184.4
+total       300

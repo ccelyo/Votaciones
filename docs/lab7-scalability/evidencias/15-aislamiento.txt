@@ -1,0 +1,21 @@
+# Aislamiento de backends (§9.5)
+# 2026-11-29T02:34:29-05:00
+
+--- curl http://localhost:5000/api/status
+curl: (7) Failed to connect to localhost port 5000 after 2265 ms: Could not connect to server
+exit=7
+
+--- puertos publicados por backend (vacío = ninguno)
+backend_1: []
+backend_2: []
+backend_3: []
+
+--- red del backend_1 (solo backend-net)
+lab7-scalability_backend-net 
+
+--- contenedores conectados a lab7-scalability_backend-net
+backend_2 172.19.0.2/16
+load-balancer 172.19.0.5/16
+backend_3 172.19.0.3/16
+backend_1 172.19.0.4/16
+

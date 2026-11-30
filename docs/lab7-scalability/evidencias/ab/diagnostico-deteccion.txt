@@ -1,0 +1,44 @@
+# Diagnóstico: detección de la caída de backend_3 por Nginx (Round Robin, max_fails=1, fail_timeout=10s por defecto)
+stop backend_3: 07:26:09.608Z
+ Container backend_3 Stopped 
+ab -l -n 50 -c 10 -s 90 inicio: 07:26:13.216Z
+Time taken for tests:   61.912 seconds
+Complete requests:      50
+Failed requests:        0
+Requests per second:    0.81 [#/sec] (mean)
+  50%    218
+  95%  60229
+  99%  60343
+ 100%  60343 (longest request)
+ab fin: 07:27:15.521Z
+
+--- errores de Nginx desde el stop
+2026/11/29 07:27:13 [error] 30#30: *64 upstream timed out (110: Operation timed out) while connecting to upstream
+2026/11/29 07:27:13 [error] 30#30: *67 upstream timed out (110: Operation timed out) while connecting to upstream
+2026/11/29 07:27:13 [error] 30#30: *70 upstream timed out (110: Operation timed out) while connecting to upstream
+2026/11/29 07:27:13 [error] 30#30: *83 upstream timed out (110: Operation timed out) while connecting to upstream
+2026/11/29 07:27:13 [error] 30#30: *89 upstream timed out (110: Operation timed out) while connecting to upstream
+2026/11/29 07:27:13 [error] 30#30: *95 upstream timed out (110: Operation timed out) while connecting to upstream
+2026/11/29 07:27:14 [error] 30#30: *101 upstream timed out (110: Operation timed out) while connecting to upstream
+2026/11/29 07:27:14 [error] 30#30: *107 upstream timed out (110: Operation timed out) while connecting to upstream
+2026/11/29 07:27:14 [error] 30#30: *113 upstream timed out (110: Operation timed out) while connecting to upstream
+2026/11/29 07:27:15 [error] 30#30: *119 upstream timed out (110: Operation timed out) while connecting to upstream
+
+--- respuestas en el access log de Nginx por segundo (desde el stop)
+     21 [29/Nov/2026:07:26:09
+      8 [29/Nov/2026:07:26:13
+     11 [29/Nov/2026:07:26:14
+      1 [29/Nov/2026:07:26:15
+      3 [29/Nov/2026:07:27:13
+     26 [29/Nov/2026:07:27:14
+      1 [29/Nov/2026:07:27:15
+
+--- peticiones registradas por réplica desde el stop
+backend_1 32
+backend_2 31
+
+--- vecino ARP de 172.19.0.3 visto desde load-balancer
+172.19.0.2 dev eth0 lladdr 52:f3:c4:44:65:df ref 1 used 0/0/0 probes 4 DELAY
+172.19.0.4 dev eth0 lladdr 3e:33:66:4d:87:88 ref 1 used 0/0/0 probes 4 DELAY
+172.19.0.3 dev eth0  used 0/0/0 probes 3 FAILED
+172.19.0.6 dev eth0 lladdr 46:9e:e5:22:36:31 ref 1 used 0/0/0 probes 0 DELAY

@@ -1,0 +1,30 @@
+# Entorno de ejecución – 2026-11-29T02:28:03-05:00
+
+## Host
+CPU: 12th Gen Intel(R) Core(TM) i5-12450H (8 núcleos / 12 hilos)
+Equipo: LENOVO 83ER, RAM 15.7 GB (libre 2.3 GB)
+SO: Microsoft Windows 11 Pro 10.0.26300
+Batería: 76%, BatteryStatus=2 (2 = conectado a corriente)
+Plan de energía: Equilibrado
+Carga CPU media del host al iniciar: 73%
+
+## Docker
+Docker Engine 29.9.2 (linux/amd64), cliente 29.9.2
+Docker Compose version v5.6.1
+VM: Docker Desktop, kernel 6.18.58.1-microsoft-standard-WSL2, 12 CPUs, 8169205760 bytes de memoria
+
+## Imágenes y versiones
+httpd:2.4-alpine httpd@sha256:32bd0639bcc4917ef1fd9363a1d9dd2dd9c498565118b062a10d51e43a5c3a24
+This is ApacheBench, Version 2.3 <$Revision$>
+nginx version: nginx/1.31.10
+Python 3.11.18 / Flask 3.1.3
+
+## Contenedores en ejecución (todo el host Docker)
+load-balancer	nginx:alpine	Up 30 seconds
+backend_3	lab7-scalability-backend_3	Up 31 seconds
+backend_1	lab7-scalability-backend_1	Up 59 minutes
+backend_2	lab7-scalability-backend_2	Up 59 minutes
+
+## Condiciones
+Generador (ab en contenedor temporal en la red lab7-scalability_backend-net) y los 4 contenedores del laboratorio comparten el mismo equipo físico y la misma VM de Docker Desktop (WSL 2).
+Comando: ab -l -n 300 -c 10 http://load-balancer/api/hello | calentamiento: ab -l -n 50 -c 10 | 3 repeticiones por escenario | pausa 5s entre corridas

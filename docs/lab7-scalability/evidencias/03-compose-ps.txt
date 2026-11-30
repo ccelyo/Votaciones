@@ -1,0 +1,5 @@
+NAME            IMAGE                        COMMAND                  SERVICE         CREATED          STATUS         PORTS
+backend_1       lab7-scalability-backend_1   "python app.py"          backend_1       16 seconds ago   Up 3 seconds   
+backend_2       lab7-scalability-backend_2   "python app.py"          backend_2       16 seconds ago   Up 3 seconds   
+backend_3       lab7-scalability-backend_3   "python app.py"          backend_3       16 seconds ago   Up 4 seconds   
+load-balancer   nginx:alpine                 "/docker-entrypoint.…"   load-balancer   5 seconds ago    Up 3 seconds   0.0.0.0:80->80/tcp, [::]:80->80/tcp
