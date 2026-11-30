@@ -197,19 +197,3 @@ python3 build_report.py                     # tabla + curva_desempeno.svg
 | `run1_sin_reinicio/` | Primer barrido, en el que Identity quedó bloqueado. Se conserva como evidencia y no se usa en la curva. |
 | `discarded/` | Corrida de 300 VUs descartada. k6 midió peticiones de 6 min cuando la iteración más larga fue de 43 s, por una pausa de la VM de Docker o del equipo. |
 | `stages.*` | Ejecución con stages (paso e.4). |
-
-## Entorno de pruebas
-
-| Recurso | Valor |
-|---|---|
-| Máquina | Apple M4: 10 núcleos (4 de rendimiento y 6 de eficiencia), 16 GB de RAM, macOS 27.2 |
-| Docker | Docker Desktop 28.3.3. Su VM tenía 10 CPUs y unos 7,7 GB de RAM asignados |
-| Contenedores | Prueba principal: sin límites por contenedor. Segunda prueba: con los límites de la tabla anterior. Los demás servicios del stack corrían sin límites, pero estaban inactivos |
-| Generador | k6 v2.4.0 nativo (darwin/arm64), en la misma máquina, con `ulimit -n 65536` |
-| Red | Loopback (`localhost:8088`), a través del reenvío de puertos de Docker Desktop |
-
-## Limitaciones
-
-- **Nodo independiente.** El enunciado pide ejecutar k6 en un nodo distinto del que aloja el sistema. Estas mediciones se tomaron con k6 y Docker Desktop **en el mismo Mac**, así que el generador compite por CPU con el sistema bajo prueba. Para cumplir el requisito al pie de la letra, se puede repetir desde otra máquina de la misma red: `BASE_URL=http://<IP_del_host>:8088 ./run_levels.sh`. Ojo: `RESET=1` usa `docker restart` en local, así que desde otro nodo hay que usar `RESET=0` y reiniciar Identity a mano entre niveles.
-- **Errores a 1000 y 2000 VUs.** En esos niveles la mayoría de los errores son `connection reset by peer` al abrir la conexión. Pueden deberse al Gateway, que rechaza conexiones, o al reenvío de puertos de Docker Desktop. Este punto no cambia la ubicación de la rodilla: de 75 a 150 VUs todos los errores son 5xx del sistema (verificado con los contadores de estado), no fallos del generador.
-- **Rate limit desactivado.** Con el rate limit activo (la configuración por defecto), el sistema protege a Identity rechazando con 429 a cualquier cliente que supere las 300 peticiones por minuto.
