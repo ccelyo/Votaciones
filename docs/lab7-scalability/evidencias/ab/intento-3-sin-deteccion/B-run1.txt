@@ -1,0 +1,46 @@
+This is ApacheBench, Version 2.3 <$Revision$>
+Copyright 1996 Adam Twiss, Zeus Technology Ltd, http://www.zeustech.net/
+Licensed to The Apache Software Foundation, http://www.apache.org/
+
+Benchmarking load-balancer (be patient)
+Completed 100 requests
+Completed 200 requests
+Completed 300 requests
+Finished 300 requests
+
+
+Server Software:        nginx/1.31.10
+Server Hostname:        load-balancer
+Server Port:            80
+
+Document Path:          /api/hello
+Document Length:        Variable
+
+Concurrency Level:      10
+Time taken for tests:   23.027 seconds
+Complete requests:      300
+Failed requests:        0
+Total transferred:      71337 bytes
+HTML transferred:       26337 bytes
+Requests per second:    13.03 [#/sec] (mean)
+Time per request:       767.554 [ms] (mean)
+Time per request:       76.755 [ms] (mean, across all concurrent requests)
+Transfer rate:          3.03 [Kbytes/sec] received
+
+Connection Times (ms)
+              min  mean[+/-sd] median   max
+Connect:        0    0   0.1      0       1
+Processing:    53  744 3179.3    186   22878
+Waiting:       53  743 3179.3    186   22878
+Total:         53  744 3179.3    187   22878
+
+Percentage of the requests served within a certain time (ms)
+  50%    187
+  66%    223
+  75%    244
+  80%    255
+  90%    283
+  95%    297
+  98%  14338
+  99%  22685
+ 100%  22878 (longest request)

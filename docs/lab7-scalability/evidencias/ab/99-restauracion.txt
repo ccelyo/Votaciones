@@ -1,0 +1,16 @@
+# Estado tras restaurar – 2026-11-29T02:31:41-05:00
+backend_1 Up About an hour
+backend_2 Up About an hour
+backend_3 Up 4 seconds
+load-balancer Up 3 seconds
+
+9 peticiones secuenciales:
+backend_1
+backend_2
+backend_3
+backend_1
+backend_2
+backend_3
+backend_1
+backend_2
+backend_3

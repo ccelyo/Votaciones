@@ -1,0 +1,11 @@
+backend_1 Up 59 minutes
+backend_2 Up 59 minutes
+backend_3 Up 39 seconds
+load-balancer Up 5 seconds
+
+IPs:
+backend_1 172.19.0.4
+backend_2 172.19.0.2
+backend_3 172.19.0.3
+load-balancer 172.19.0.5
+lab7-ab-generator 172.19.0.6

@@ -1,0 +1,46 @@
+# Justificación de -l: misma prueba corta SIN -l (30 peticiones, c=5)
+2026-11-29T02:10:56-05:00
+
+This is ApacheBench, Version 2.3 <$Revision$>
+Copyright 1996 Adam Twiss, Zeus Technology Ltd, http://www.zeustech.net/
+Licensed to The Apache Software Foundation, http://www.apache.org/
+
+Benchmarking host.docker.internal (be patient).....done
+
+
+Server Software:        nginx/1.31.10
+Server Hostname:        host.docker.internal
+Server Port:            80
+
+Document Path:          /api/hello
+Document Length:        88 bytes
+
+Concurrency Level:      5
+Time taken for tests:   1.518 seconds
+Complete requests:      30
+Failed requests:        6
+   (Connect: 0, Receive: 0, Length: 6, Exceptions: 0)
+Total transferred:      7134 bytes
+HTML transferred:       2634 bytes
+Requests per second:    19.77 [#/sec] (mean)
+Time per request:       252.939 [ms] (mean)
+Time per request:       50.588 [ms] (mean, across all concurrent requests)
+Transfer rate:          4.59 [Kbytes/sec] received
+
+Connection Times (ms)
+              min  mean[+/-sd] median   max
+Connect:        2    5   3.5      4      22
+Processing:    65  200  74.3    214     307
+Waiting:       65  199  74.3    214     307
+Total:         69  204  73.7    217     311
+
+Percentage of the requests served within a certain time (ms)
+  50%    217
+  66%    262
+  75%    273
+  80%    275
+  90%    281
+  95%    307
+  98%    311
+  99%    311
+ 100%    311 (longest request)

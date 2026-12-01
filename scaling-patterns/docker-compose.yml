@@ -1,0 +1,48 @@
+# Laboratorio 7 – Scalability. Proyecto Compose independiente del sistema
+# Votaciones: nombre propio, red propia y sin volúmenes con nombre.
+name: lab7-scalability
+
+services:
+
+  backend_1:
+    build: ./backend
+    container_name: backend_1
+    hostname: backend_1          # socket.gethostname() → "backend_1" (§9.1)
+    networks:
+      - backend-net
+    # No ports exposed: unreachable from the host directly
+
+  backend_2:
+    build: ./backend
+    container_name: backend_2
+    hostname: backend_2          # socket.gethostname() → "backend_2" (§9.1)
+    networks:
+      - backend-net
+
+  backend_3:
+    build: ./backend
+    container_name: backend_3
+    hostname: backend_3          # socket.gethostname() → "backend_3" (§9.1)
+    networks:
+      - backend-net
+
+  load-balancer:
+    image: nginx:alpine
+    container_name: load-balancer
+    ports:
+      - "80:80"
+    volumes:
+      # Mount one configuration at a time. Start with round-robin.
+      # Cambio de algoritmo (guía §8.3): editar el nombre por defecto o
+      # exportar NGINX_CONF=nginx.least-conn.conf | nginx.ip-hash.conf
+      - ./nginx/${NGINX_CONF:-nginx.round-robin.conf}:/etc/nginx/nginx.conf:ro
+    networks:
+      - backend-net
+    depends_on:
+      - backend_1
+      - backend_2
+      - backend_3
+
+networks:
+  backend-net:
+    driver: bridge

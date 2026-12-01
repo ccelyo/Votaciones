@@ -1,0 +1,38 @@
+# Comunicación Nginx -> backends (desde dentro de load-balancer) y endpoints vía balanceador
+# 2026-11-29T02:33:24-05:00
+
+backend_1: {"instance":"backend_1","status":"healthy"}
+
+backend_2: {"instance":"backend_2","status":"healthy"}
+
+backend_3: {"instance":"backend_3","status":"healthy"}
+
+
+--- §9.1 GET /api/hello (vía :80)
+HTTP/1.1 200 OK
+Server: nginx/1.31.10
+Date: Sun, 29 Nov 2026 07:33:25 GMT
+Content-Type: application/json
+Content-Length: 88
+Connection: keep-alive
+
+{"instance":"backend_1","message":"Hello from the backend pool!","processing_ms":287.6}
+
+
+--- GET /api/status (vía :80)
+HTTP/1.1 200 OK
+Server: nginx/1.31.10
+Date: Sun, 29 Nov 2026 07:33:25 GMT
+Content-Type: application/json
+Content-Length: 44
+Connection: keep-alive
+
+{"instance":"backend_2","status":"healthy"}
+
+
+--- §9.6 upstreams en la configuración activa
+        server backend_1:5000;
+        server backend_2:5000;
+        server backend_3:5000;
+    server {
+        server_name localhost;

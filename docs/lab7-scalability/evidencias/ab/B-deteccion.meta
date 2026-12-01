@@ -1,0 +1,6 @@
+inicio_utc=2026-11-29T07:29:32Z
+nginx_errores=1
+backend_1=25
+backend_2=25
+backend_3=0
+nginx: 2026/11/29 07:30:32 [error] 30#30: *2501 upstream timed out (110: Operation timed out) while connecting to upstream

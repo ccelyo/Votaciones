@@ -1,0 +1,23 @@
+# docker compose ps + puertos + redes
+# 2026-11-29T02:33:21-05:00
+
+NAME            IMAGE                        COMMAND                  SERVICE         CREATED              STATUS              PORTS
+backend_1       lab7-scalability-backend_1   "python app.py"          backend_1       About an hour ago    Up About an hour    
+backend_2       lab7-scalability-backend_2   "python app.py"          backend_2       About an hour ago    Up About an hour    
+backend_3       lab7-scalability-backend_3   "python app.py"          backend_3       About an hour ago    Up About a minute   
+load-balancer   nginx:alpine                 "/docker-entrypoint.…"   load-balancer   About a minute ago   Up About a minute   0.0.0.0:80->80/tcp, [::]:80->80/tcp
+
+--- puertos publicados por contenedor
+backend_1      
+backend_2      
+backend_3      
+load-balancer  80/tcp -> 0.0.0.0:80 80/tcp -> [::]:80 
+
+--- redes e IP por contenedor
+/backend_1 hostname=backend_1 red=lab7-scalability_backend-net ip=172.19.0.4
+/backend_2 hostname=backend_2 red=lab7-scalability_backend-net ip=172.19.0.2
+/backend_3 hostname=backend_3 red=lab7-scalability_backend-net ip=172.19.0.3
+/load-balancer hostname=33ef5dab941a red=lab7-scalability_backend-net ip=172.19.0.5
+
+--- red del laboratorio
+nombre=lab7-scalability_backend-net driver=bridge subred=172.19.0.0/16 gw=172.19.0.1

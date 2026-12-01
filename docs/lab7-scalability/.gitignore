@@ -1,0 +1,18 @@
+# Laboratorio 7: evidencias que se conservan en local y no se versionan.
+# El motivo de cada exclusión está en README.md, sección «Evidencias excluidas del repositorio».
+
+# Configuración de Compose resuelta: contiene rutas absolutas del equipo local
+# y se regenera con `docker compose config`.
+evidencias/00-compose-config-resuelto.yml
+
+# Intentos descartados de §9.4: se versionan solo las salidas que prueban cada
+# problema documentado; el resto (corridas A válidas, copias del entorno,
+# resúmenes, docker stats) es redundante.
+evidencias/ab/intento-*/*
+!evidencias/ab/intento-1-host-docker-internal/A-run2.*
+!evidencias/ab/intento-1-host-docker-internal/B-run2.*
+!evidencias/ab/intento-1-host-docker-internal/B-calentamiento.*
+!evidencias/ab/intento-2-ip-reutilizada/B-calentamiento.meta
+!evidencias/ab/intento-2-ip-reutilizada/B-run1.meta
+!evidencias/ab/intento-3-sin-deteccion/B-calentamiento.*
+!evidencias/ab/intento-3-sin-deteccion/B-run1.*

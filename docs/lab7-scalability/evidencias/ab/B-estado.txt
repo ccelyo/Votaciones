@@ -1,0 +1,10 @@
+backend_1 Up About an hour
+backend_2 Up About an hour
+load-balancer Up About a minute
+
+IPs (backend_3 detenido: sin IP; nadie ocupa la suya):
+backend_1 172.19.0.4
+backend_2 172.19.0.2
+backend_3 invalid IP
+load-balancer 172.19.0.5
+lab7-ab-generator 172.19.0.6

@@ -1,0 +1,49 @@
+# ¿Va cada petición a la réplica con menos peticiones activas? 3 corridas x 300 peticiones, concurrencia 10
+# 2026-11-29T02:35:09-05:00
+
+===== round-robin — directiva activa: 
+-- corrida 1
+peticiones=300 concurrencia=10 url=http://localhost/api/hello
+  backend_1: 100 peticiones
+  backend_2: 100 peticiones
+  backend_3: 100 peticiones
+[estimación desde el cliente] enviadas a una réplica con el mínimo de peticiones activas: 216/300 (72.0 %)
+exceso medio sobre el mínimo al despachar: 0.39 (máx 3)
+-- corrida 2
+peticiones=300 concurrencia=10 url=http://localhost/api/hello
+  backend_1: 100 peticiones
+  backend_2: 100 peticiones
+  backend_3: 100 peticiones
+[estimación desde el cliente] enviadas a una réplica con el mínimo de peticiones activas: 194/300 (64.7 %)
+exceso medio sobre el mínimo al despachar: 0.52 (máx 4)
+-- corrida 3
+peticiones=300 concurrencia=10 url=http://localhost/api/hello
+  backend_1: 100 peticiones
+  backend_2: 100 peticiones
+  backend_3: 100 peticiones
+[estimación desde el cliente] enviadas a una réplica con el mínimo de peticiones activas: 206/300 (68.7 %)
+exceso medio sobre el mínimo al despachar: 0.43 (máx 3)
+
+===== least-conn — directiva activa: least_conn
+-- corrida 1
+peticiones=300 concurrencia=10 url=http://localhost/api/hello
+  backend_1: 103 peticiones
+  backend_2: 101 peticiones
+  backend_3: 96 peticiones
+[estimación desde el cliente] enviadas a una réplica con el mínimo de peticiones activas: 281/300 (93.7 %)
+exceso medio sobre el mínimo al despachar: 0.07 (máx 2)
+-- corrida 2
+peticiones=300 concurrencia=10 url=http://localhost/api/hello
+  backend_1: 100 peticiones
+  backend_2: 104 peticiones
+  backend_3: 96 peticiones
+[estimación desde el cliente] enviadas a una réplica con el mínimo de peticiones activas: 275/300 (91.7 %)
+exceso medio sobre el mínimo al despachar: 0.10 (máx 2)
+-- corrida 3
+peticiones=300 concurrencia=10 url=http://localhost/api/hello
+  backend_1: 102 peticiones
+  backend_2: 98 peticiones
+  backend_3: 100 peticiones
+[estimación desde el cliente] enviadas a una réplica con el mínimo de peticiones activas: 274/300 (91.3 %)
+exceso medio sobre el mínimo al despachar: 0.09 (máx 2)
+

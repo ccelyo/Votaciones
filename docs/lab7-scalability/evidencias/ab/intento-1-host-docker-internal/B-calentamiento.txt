@@ -1,0 +1,42 @@
+This is ApacheBench, Version 2.3 <$Revision$>
+Copyright 1996 Adam Twiss, Zeus Technology Ltd, http://www.zeustech.net/
+Licensed to The Apache Software Foundation, http://www.apache.org/
+
+Benchmarking host.docker.internal (be patient).....done
+
+
+Server Software:        nginx/1.31.10
+Server Hostname:        host.docker.internal
+Server Port:            80
+
+Document Path:          /api/hello
+Document Length:        Variable
+
+Concurrency Level:      10
+Time taken for tests:   24.666 seconds
+Complete requests:      50
+Failed requests:        0
+Total transferred:      11888 bytes
+HTML transferred:       4388 bytes
+Requests per second:    2.03 [#/sec] (mean)
+Time per request:       4933.169 [ms] (mean)
+Time per request:       493.317 [ms] (mean, across all concurrent requests)
+Transfer rate:          0.47 [Kbytes/sec] received
+
+Connection Times (ms)
+              min  mean[+/-sd] median   max
+Connect:        1    2   0.8      2       4
+Processing:    57 1965 6116.6    198   22716
+Waiting:       57 1965 6116.7    198   22716
+Total:         58 1967 6116.6    199   22718
+
+Percentage of the requests served within a certain time (ms)
+  50%    199
+  66%    240
+  75%    260
+  80%    269
+  90%    308
+  95%  22431
+  98%  22718
+  99%  22718
+ 100%  22718 (longest request)
