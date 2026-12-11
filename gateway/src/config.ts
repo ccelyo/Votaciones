@@ -60,6 +60,7 @@ const SERVICES: ServiceName[] = [
   "tally",
   "analytics",
   "notifications",
+  "interop",
 ];
 
 function integer(env: NodeJS.ProcessEnv, name: string, fallback: number): number {

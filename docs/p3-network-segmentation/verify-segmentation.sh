@@ -82,7 +82,7 @@ tls() {
 
 # --- 0. ACL de entrada por servicio ------------------------------------------
 echo "0. Sidecars de ACL (denegación por defecto) y servicios sin NET_ADMIN"
-for svc in waf platform $(reps gateway) $(reps identity) election ballot tally analytics notification rabbitmq; do
+for svc in waf platform $(reps gateway) $(reps identity) election ballot tally analytics notification rabbitmq interop-adapter soap-registry; do
   rules=$(dc exec -T "$svc-fw" iptables -S INPUT 2>/dev/null)
   if echo "$rules" | grep -q -- '-P INPUT DROP'; then
     ok "$svc-fw: política INPUT DROP, $(echo "$rules" | grep -c -- '--ctstate NEW -j ACCEPT') flujo(s) permitido(s)"
@@ -121,7 +121,9 @@ for spec in "gateway-1|gateway|https://identity:8000/health" "gateway-1|gateway|
             "gateway-1|gateway|https://notification:3000/healthz" "gateway-2|gateway|https://identity-3:8000/health" \
             "gateway-3|gateway|https://identity-2:8000/health" "waf|waf|https://gateway:8088/healthz" \
             "waf|waf|https://gateway-2:8088/healthz" "waf|waf|https://platform:3000/" "platform|platform|https://gateway:8088/healthz" \
-            "tally|tally|https://ballot:8080/healthz"; do
+            "tally|tally|https://ballot:8080/healthz" \
+            "gateway-1|gateway|https://interop-adapter:8000/health" "interop-adapter|interop-adapter|https://identity:8000/health" \
+            "interop-adapter|interop-adapter|https://soap-registry:8443/soap?wsdl"; do
   IFS='|' read -r src cert url <<<"$spec"; c=$(tls "$src" "$cert" "$url")
   case "$c" in 2??|3??) ok "$src -> $url HTTP $c (mTLS)";; *) bad "$src -> $url HTTP $c";; esac
 done
@@ -144,6 +146,12 @@ expect D gateway-1 "postgres:5432 postgres-census:5432 postgres-elections:5432 m
 for r in $(reps identity); do expect D "$r" "ballot:8080" "riesgo 2 del Lab 5"; done
 expect D identity-1 "gateway-2-peer:8088" "la red de avisos entre réplicas es solo del Gateway"
 expect D waf "gateway-1-peer:8088"
+# Prototipo 4, interoperabilidad: el registro externo solo lo ve el Adapter, y el
+# Adapter solo ve a Identity y al registro.
+expect D gateway-1 "soap-registry:8443" "el registro externo solo lo llama el Adapter"
+expect D identity-1 "soap-registry:8443 interop-adapter:8000"
+expect D soap-registry "identity:8000 interop-adapter:8000 gateway:8088" "el sistema externo no alcanza a Espivota"
+expect D interop-adapter "ballot:8080 postgres:5432 postgres-census:5432 gateway:8088 tally:8092 rabbitmq:5672"
 expect D identity-1 "mongo:27017 rabbitmq:5672 election:8000 gateway:8088 tally:8092"
 expect D notification "rabbitmq:15672" "riesgo 3 del Lab 5 (API de gestión, guest/guest)"
 expect D notification "tally:8092" "riesgo 4 del Lab 5"
@@ -175,7 +183,7 @@ while read -r t r; do [ "$r" = open ] && bad "atacante -> $t CONECTA" || ok "ata
 # Escaneo de TODAS las IP de los servicios y del WAF. Control positivo: el WAF debe
 # verse abierto en 8443/8444 por su IP de edge-net; cualquier otro puerto, abierto
 # o "closed" (alcanzable), es una falla. Sin --host-timeout: un host saltado no cuenta.
-targets=""; for svc in $(reps gateway) platform $(reps identity) ballot tally analytics notification rabbitmq postgres mongo waf; do targets="$targets $(ips "$svc")"; done
+targets=""; for svc in $(reps gateway) platform $(reps identity) ballot tally analytics notification rabbitmq postgres mongo waf interop-adapter soap-registry; do targets="$targets $(ips "$svc")"; done
 PORTS=3000,5432,5672,8000,8080,8088,8090,8092,8443,8444,9091,15672,27017
 scan=$(attack "nmap -n -sT -Pn -T4 --max-retries 0 --initial-rtt-timeout 300ms --max-rtt-timeout 500ms -p $PORTS $targets")
 nhosts=$(echo $targets | wc -w | tr -d ' '); nports=$(echo "$PORTS" | tr ',' '\n' | wc -l | tr -d ' ')

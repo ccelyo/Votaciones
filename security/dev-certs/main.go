@@ -63,6 +63,8 @@ var services = []service{
 	replicated("rabbitmq", replicas),
 	single("postgres-replica"),
 	single("interop-adapter"),
+	// Registro externo simulado (SOAP) del escenario de interoperabilidad.
+	single("soap-registry"),
 }
 
 func main() {
