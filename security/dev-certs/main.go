@@ -13,25 +13,56 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"slices"
 	"time"
 )
 
 type service struct {
-	name      string
+	name     string
 	dnsNames []string
 	ips      []net.IP
 }
 
+// replicas es el número de réplicas con nombre propio (`<servicio>-1..N` en
+// docker-compose.yml) de los servicios replicados del Prototipo 4. Todas las
+// réplicas montan el mismo certificado, así que su SAN incluye el nombre lógico
+// (que hoy es un alias de red y, con el balanceador, será el del LB) y el de cada réplica.
+const replicas = 3
+
+var loopback = []net.IP{net.ParseIP("127.0.0.1")}
+
+// single crea un certificado para un servicio de un solo contenedor.
+func single(name string) service {
+	return service{name: name, dnsNames: []string{name, "localhost"}, ips: loopback}
+}
+
+// replicated crea un certificado compartido por `name-1..n`.
+func replicated(name string, n int) service {
+	names := []string{name}
+	for i := 1; i <= n; i++ {
+		names = append(names, fmt.Sprintf("%s-%d", name, i))
+	}
+	return service{name: name, dnsNames: append(names, "localhost"), ips: loopback}
+}
+
 var services = []service{
-	{name: "waf", dnsNames: []string{"waf", "localhost"}, ips: []net.IP{net.ParseIP("127.0.0.1")}},
-	{name: "platform", dnsNames: []string{"platform", "localhost"}, ips: []net.IP{net.ParseIP("127.0.0.1")}},
-	{name: "gateway", dnsNames: []string{"gateway", "localhost"}, ips: []net.IP{net.ParseIP("127.0.0.1")}},
-	{name: "identity", dnsNames: []string{"identity", "localhost"}, ips: []net.IP{net.ParseIP("127.0.0.1")}},
-	{name: "election", dnsNames: []string{"election", "localhost"}, ips: []net.IP{net.ParseIP("127.0.0.1")}},
-	{name: "ballot", dnsNames: []string{"ballot", "localhost"}, ips: []net.IP{net.ParseIP("127.0.0.1")}},
-	{name: "tally", dnsNames: []string{"tally", "localhost"}, ips: []net.IP{net.ParseIP("127.0.0.1")}},
-	{name: "analytics", dnsNames: []string{"analytics", "localhost"}, ips: []net.IP{net.ParseIP("127.0.0.1")}},
-	{name: "notification", dnsNames: []string{"notification", "localhost"}, ips: []net.IP{net.ParseIP("127.0.0.1")}},
+	single("waf"),
+	single("platform"),
+	replicated("gateway", replicas),
+	replicated("identity", replicas),
+	single("election"),
+	single("ballot"),
+	single("tally"),
+	single("analytics"),
+	single("notification"),
+	// Componentes nuevos del Prototipo 4 (ver docs/plan-prototipos/04-Prototype.md).
+	single("lb-gateway"),
+	single("lb-identity"),
+	single("redis"),
+	single("consul"),
+	replicated("rabbitmq", replicas),
+	single("postgres-replica"),
+	single("interop-adapter"),
 }
 
 func main() {
@@ -104,7 +135,7 @@ func loadOrCreateCA(root string) (*x509.Certificate, *ecdsa.PrivateKey, error) {
 		KeyUsage:              x509.KeyUsageCertSign | x509.KeyUsageCRLSign | x509.KeyUsageDigitalSignature,
 		BasicConstraintsValid: true,
 		IsCA:                  true,
-		MaxPathLen:             0,
+		MaxPathLen:            0,
 	}
 	der, err := x509.CreateCertificate(rand.Reader, template, template, &key.PublicKey, key)
 	if err != nil {
@@ -130,13 +161,10 @@ func loadOrCreateCA(root string) (*x509.Certificate, *ecdsa.PrivateKey, error) {
 func ensureLeaf(root string, item service, caCert *x509.Certificate, caKey *ecdsa.PrivateKey) error {
 	certPath := filepath.Join(root, item.name, "tls.crt")
 	keyPath := filepath.Join(root, item.name, "tls.key")
-	if _, err := os.Stat(certPath); err == nil {
-		if _, keyErr := os.Stat(keyPath); keyErr != nil {
-			return keyErr
-		}
-		return nil
-	} else if !os.IsNotExist(err) {
+	if current, err := upToDate(certPath, keyPath, item, caCert); err != nil {
 		return err
+	} else if current {
+		return nil
 	}
 
 	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
@@ -170,6 +198,41 @@ func ensureLeaf(root string, item service, caCert *x509.Certificate, caKey *ecds
 		return err
 	}
 	return writePEM(keyPath, "EC PRIVATE KEY", keyDER, 0o644)
+}
+
+// upToDate indica si el certificado existente sigue sirviendo: lo firmó la CA
+// actual, tiene exactamente los SAN esperados y no vence en los próximos 30 días.
+// Si no, se vuelve a emitir (por ejemplo, al agregar réplicas a un servicio).
+func upToDate(certPath, keyPath string, item service, caCert *x509.Certificate) (bool, error) {
+	certPEM, err := os.ReadFile(certPath)
+	if os.IsNotExist(err) {
+		return false, nil
+	} else if err != nil {
+		return false, err
+	}
+	if _, err := os.Stat(keyPath); os.IsNotExist(err) {
+		return false, nil
+	} else if err != nil {
+		return false, err
+	}
+	block, _ := pem.Decode(certPEM)
+	if block == nil {
+		return false, nil
+	}
+	cert, err := x509.ParseCertificate(block.Bytes)
+	if err != nil {
+		return false, nil
+	}
+	if cert.CheckSignatureFrom(caCert) != nil {
+		return false, nil
+	}
+	if time.Until(cert.NotAfter) < 30*24*time.Hour {
+		return false, nil
+	}
+	if !slices.Equal(cert.DNSNames, item.dnsNames) {
+		return false, nil
+	}
+	return slices.EqualFunc(cert.IPAddresses, item.ips, func(a, b net.IP) bool { return a.Equal(b) }), nil
 }
 
 func randomSerial() (*big.Int, error) {

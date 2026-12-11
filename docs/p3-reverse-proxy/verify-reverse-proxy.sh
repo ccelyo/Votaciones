@@ -59,7 +59,7 @@ import json, sys
 cfg = json.load(sys.stdin)
 services = cfg.get("services", {})
 expected = {"waf": {"3000", "8088"}, "mobile": {"8092"}}
-internal = ["identity", "gateway", "platform", "ballot", "tally", "analytics", "blind-signature", "election"]
+internal = ["identity-1", "identity-2", "identity-3", "gateway-1", "gateway-2", "gateway-3", "platform", "ballot", "tally", "analytics", "blind-signature", "election"]
 for name, published in expected.items():
     got = {str(p.get("published")) for p in services.get(name, {}).get("ports", [])}
     print(("OK " if got == published else "BAD ") + f"{name} publica {sorted(got)} (esperado {sorted(published)})")
@@ -76,13 +76,15 @@ print(("OK " if not others else "BAD ") + "ningún otro servicio publica puertos
     if [ "$verdict" = OK ]; then ok "$rest"; else bad "$rest"; fi
   done < "$TMP/ports.txt"
 
-  echo "Estático 2. El Gateway comprueba la sesión en identity"
+  echo "Estático 2. El Gateway (sus 3 réplicas) comprueba la sesión en identity"
   printf '%s' "$config" | python3 -c '
 import json, sys
-env = json.load(sys.stdin)["services"]["gateway"].get("environment", {})
-print(env.get("GATEWAY_SESSION_CHECK", ""))
-print(env.get("GATEWAY_AUTH_URL", ""))
-print(env.get("GATEWAY_SESSION_CACHE_TTL_MS", ""))
+services = json.load(sys.stdin)["services"]
+# Prototipo 4: las 3 réplicas del Gateway deben tener la misma configuración.
+keys = ("GATEWAY_SESSION_CHECK", "GATEWAY_AUTH_URL", "GATEWAY_SESSION_CACHE_TTL_MS")
+envs = [tuple(services.get(f"gateway-{i}", {}).get("environment", {}).get(k, "") for k in keys) for i in (1, 2, 3)]
+values = envs[0] if len(set(envs)) == 1 else ("distinto-entre-replicas",) * 3
+print("\n".join(values))
 ' > "$TMP/gwenv.txt"
   local check url ttl
   { read -r check; read -r url; read -r ttl; } < "$TMP/gwenv.txt"
@@ -171,8 +173,8 @@ expect_not_forwarded() {
   local attempt
   state=absent
   for attempt in 1 2 3 4 5; do
-    if ! docker compose logs --no-color gateway > "$TMP/gateway.log" 2>/dev/null; then
-      bad "$desc: no se pudo leer el log del Gateway (docker compose logs gateway)"; return
+    if ! docker compose logs --no-color gateway-1 gateway-2 gateway-3 > "$TMP/gateway.log" 2>/dev/null; then
+      bad "$desc: no se pudo leer el log del Gateway (docker compose logs gateway-1 gateway-2 gateway-3)"; return
     fi
     state=$(forward_state "$TMP/gateway.log" "$rid")
     [ "$state" = absent ] || break

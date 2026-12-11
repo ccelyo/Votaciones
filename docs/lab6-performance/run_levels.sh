@@ -12,7 +12,7 @@ for v in "${LEVELS[@]}"; do
   if [ "${RESET:-1}" = "1" ]; then
     # Identity puede quedar bloqueado (pool de BD agotado) tras un nivel saturado:
     # se reinicia para que cada nivel arranque con el sistema sano.
-    docker restart votaciones-identity-1 >/dev/null
+    docker restart votaciones-identity-1-1 votaciones-identity-2-1 votaciones-identity-3-1 >/dev/null  # P4: 3 réplicas
     until [ "$(curl -s -o /dev/null -w '%{http_code}' "${BASE_URL:-http://localhost:8088}/api/elections/open")" = "200" ]; do sleep 2; done
     if [ "${WARMUP:-1}" = "1" ]; then
       # Calentamiento: el proceso recién reiniciado tiene el pool vacío y el
