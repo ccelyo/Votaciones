@@ -1,0 +1,27 @@
+# verify_interop.py — 2026-12-11T17:50:01Z
+1. Preparación: el administrador crea una elección abierta
+  [OK] POST /api/elections -> 201
+2. Importación del padrón PADRON-2026-CONSEJO (SOAP/XML -> Adapter -> REST/JSON)
+     {"codigo_padron": "PADRON-2026-CONSEJO", "fecha_corte": "2026-12-01", "election_id": "12", "recibidos": 5, "cuentas_creadas": 0, "cuentas_existentes": 4, "inscritos": 4, "ya_inscritos": 0, "elegibilidad_actualizada": 0, "no_habilitados": 1, "rechazados": [{"documento": "****C-99", "motivo": "documento inválido: se esperan de 6 a 12 dígitos"}]}
+  [OK] POST /api/interop/elections/12/census-import -> 200 en 55 ms
+  [OK] 5 ciudadanos recibidos del registro externo
+  [OK] 4 inscritos en el padrón de Espivota
+  [OK] 1 inscrito como no elegible (habilitado=false en el registro)
+  [OK] 1 rechazado por documento inválido, con el documento enmascarado
+  [OK] el reporte no expone nombres ni documentos completos
+3. Idempotencia: repetir la importación no duplica nada
+  [OK] segunda importación: inscritos=0 ya_inscritos=4 cuentas_creadas=0
+  [OK] el padrón de la elección tiene 4 votantes
+4. El votante importado vota (token ciego + papeleta cifrada anónima)
+  [OK] ciudadano-1012345678 inicia sesión y consulta su elegibilidad -> 200 {'election_id': '12', 'is_eligible': True, 'has_voted': False, 'token_issued': False}
+  [OK] firma ciega del token -> 200
+  [OK] POST /api/ballots -> 201 (recibo emitido)
+5. El ciudadano no habilitado en el registro no obtiene token
+  [OK] ciudadano-1045678901: firma ciega -> 403 {'error': {'code': 'not_in_voter_roll', 'message': 'not in voter roll', 'requestId': '8ccb9604-d744-40fa-83c9-4a9f597aeec9'}}
+6. Errores y seguridad del Adapter
+  [OK] un votante no puede importar -> 403
+  [OK] padrón desconocido en el registro -> 422 {'error': {'code': 'roll_not_found', 'message': 'El registro externo no tiene ese padrón.', 'requestId': '89420b92-39b8-4a7f-b88b-76ec4a7dc3a1'}}
+  [OK] código de padrón malicioso -> 403 (WAF o validación del contrato)
+  [OK] elección inexistente -> 404, sin crear cuentas
+
+Resumen: 17 correctas, 0 fallidas
