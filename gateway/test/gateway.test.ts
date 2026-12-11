@@ -3,7 +3,7 @@ import { createServer, type IncomingHttpHeaders, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { after, before, beforeEach, describe, test } from "node:test";
 
-import { createGateway } from "../src/app.ts";
+import { createGateway, type GatewayDeps } from "../src/app.ts";
 import { type GatewayConfig, loadConfig } from "../src/config.ts";
 import { identityClaims, jwks, newKey, signHs256WithPublicKey, signRs256 } from "./keys.ts";
 
@@ -82,7 +82,10 @@ beforeEach(() => {
 
 let logs: Record<string, unknown>[] = [];
 
-async function startGateway(env: Record<string, string>): Promise<{ url: string; close: () => void }> {
+async function startGateway(
+  env: Record<string, string>,
+  deps: GatewayDeps = {},
+): Promise<{ url: string; close: () => void }> {
   const config: GatewayConfig = loadConfig({
     GATEWAY_AUTH_URL: upstreamUrl,
     GATEWAY_ELECTION_URL: upstreamUrl,
@@ -94,7 +97,7 @@ async function startGateway(env: Record<string, string>): Promise<{ url: string;
     GATEWAY_SESSION_CHECK: "off",
     ...env,
   });
-  const gateway = createGateway(config, { log: (entry) => logs.push(entry) });
+  const gateway = createGateway(config, { log: (entry) => logs.push(entry), ...deps });
   const server = createServer((req, res) => void gateway.handle(req, res));
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   return {
@@ -618,6 +621,104 @@ describe("comprobación de sesión en identity", () => {
     assert.equal(after.status, 401);
     assert.equal(meCalls, callsBefore + 1);
     assert.equal(recorded.length, 1);
+  });
+
+  // Prototipo 4: varias réplicas del Gateway, cada una con su caché de sesiones.
+  describe("réplicas del Gateway", () => {
+    async function replicaPair(): Promise<{ a: typeof gw; b: typeof gw }> {
+      const env = {
+        GATEWAY_JWKS_URL: jwksUrl,
+        GATEWAY_AUTH_URL: identityUrl,
+        GATEWAY_SESSION_CHECK: "identity",
+        GATEWAY_SESSION_CACHE_TTL_MS: "60000",
+      };
+      const b = await startGateway(env, { isPeer: () => true });
+      const a = await startGateway({ ...env, GATEWAY_PEER_URLS: b.url }, { isPeer: () => true });
+      return { a, b };
+    }
+
+    test("un logout en una réplica revoca la sesión en las demás antes de responder", async () => {
+      const { a, b } = await replicaPair();
+      try {
+        const headers = { Authorization: `Bearer ${voter}` };
+        assert.equal((await fetch(`${b.url}/api/analytics/summary`, { headers })).status, 200);
+        assert.equal((await fetch(`${a.url}/api/auth/logout`, { method: "POST", headers })).status, 204);
+        const callsBefore = meCalls;
+        assert.equal((await fetch(`${b.url}/api/analytics/summary`, { headers })).status, 401);
+        assert.equal(meCalls, callsBefore + 1, "la réplica B debía consultar de nuevo a identity");
+      } finally {
+        a.close();
+        b.close();
+      }
+    });
+
+    test("desactivar un usuario en una réplica invalida su caché en las demás", async () => {
+      const { a, b } = await replicaPair();
+      try {
+        const headers = { Authorization: `Bearer ${voter}` };
+        assert.equal((await fetch(`${b.url}/api/analytics/summary`, { headers })).status, 200);
+        const patch = await fetch(`${a.url}/api/auth/users/42`, {
+          method: "PATCH",
+          headers: { Authorization: `Bearer ${admin}`, "Content-Type": "application/json" },
+          body: '{"is_active":false}',
+        });
+        assert.equal(patch.status, 200);
+        assert.equal((await fetch(`${b.url}/api/analytics/summary`, { headers })).status, 401);
+      } finally {
+        a.close();
+        b.close();
+      }
+    });
+
+    test("solo otra réplica puede usar el aviso interno: los demás reciben 404", async () => {
+      // Sin TLS no hay certificado de réplica: el comportamiento por defecto lo rechaza.
+      const external = await startGateway({ GATEWAY_JWKS_URL: jwksUrl, GATEWAY_AUTH_URL: identityUrl, GATEWAY_SESSION_CHECK: "identity" });
+      try {
+        const response = await fetch(`${external.url}/internal/sessions/invalidate`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ userId: "42" }),
+        });
+        assert.equal(response.status, 404);
+      } finally {
+        external.close();
+      }
+    });
+
+    test("el aviso interno valida el cuerpo", async () => {
+      const { a, b } = await replicaPair();
+      try {
+        for (const body of ["{}", '{"tokenHash":"abc"}', '{"userId":""}', "no-json", '{"userId":42}']) {
+          const response = await fetch(`${b.url}/internal/sessions/invalidate`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body,
+          });
+          assert.equal(response.status, 400, body);
+        }
+      } finally {
+        a.close();
+        b.close();
+      }
+    });
+
+    test("una réplica caída no impide el logout y queda en el log", async () => {
+      const a = await startGateway({
+        GATEWAY_JWKS_URL: jwksUrl,
+        GATEWAY_AUTH_URL: identityUrl,
+        GATEWAY_SESSION_CHECK: "identity",
+        GATEWAY_PEER_URLS: "http://127.0.0.1:9",
+        GATEWAY_PEER_TIMEOUT_MS: "500",
+      });
+      try {
+        logs = [];
+        const headers = { Authorization: `Bearer ${voter}` };
+        assert.equal((await fetch(`${a.url}/api/auth/logout`, { method: "POST", headers })).status, 204);
+        assert.ok(logs.some((entry) => entry.message === "session invalidation not delivered to peer"));
+      } finally {
+        a.close();
+      }
+    });
   });
 
   test("desactivar un usuario invalida sus sesiones en caché", async () => {

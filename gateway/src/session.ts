@@ -32,6 +32,8 @@ export interface SessionVerifierOptions {
 export interface SessionVerifier {
   verify(token: string, principal: Principal): Promise<Principal>;
   invalidateToken(token: string): void;
+  /** Igual que invalidateToken, con el hash que envía otra réplica del Gateway. */
+  invalidateTokenHash(hash: string): void;
   invalidateUser(userId: string): void;
 }
 
@@ -40,7 +42,8 @@ interface Entry {
   expiresAt: number;
 }
 
-function hashToken(token: string): string {
+/** Clave de la caché: SHA-256 del token. Es lo único que viaja a las otras réplicas. */
+export function hashToken(token: string): string {
   return createHash("sha256").update(token).digest("hex");
 }
 
@@ -143,6 +146,10 @@ export function createSessionVerifier(options: SessionVerifierOptions): SessionV
     invalidateToken(token) {
       generation += 1;
       remove(hashToken(token));
+    },
+    invalidateTokenHash(hash) {
+      generation += 1;
+      remove(hash);
     },
     invalidateUser(userId) {
       generation += 1;

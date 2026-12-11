@@ -43,6 +43,13 @@ export interface GatewayConfig {
   /** Tiempo que se reutiliza una sesión ya comprobada en identity. */
   sessionCacheTtlMs: number;
   sessionCacheMax: number;
+  /**
+   * Réplicas del Gateway (incluida esta) a las que se avisa de un logout o de un
+   * cambio de usuario para que vacíen su caché de sesiones (Prototipo 4).
+   */
+  peerUrls: string[];
+  /** Tiempo máximo de espera por cada réplica al avisar. */
+  peerTimeoutMs: number;
 }
 
 const SERVICES: ServiceName[] = [
@@ -116,6 +123,14 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): GatewayConfig 
   if (sessionCheck !== "identity" && sessionCheck !== "off") {
     throw new Error("GATEWAY_SESSION_CHECK debe ser identity u off");
   }
+  const peerUrls = list(env.GATEWAY_PEER_URLS).map((url) => new URL(url).toString().replace(/\/+$/, ""));
+  if (upstreamTlsRequired) {
+    for (const url of peerUrls) {
+      if (new URL(url).protocol !== "https:") {
+        throw new Error(`GATEWAY_PEER_URLS debe usar https cuando GATEWAY_UPSTREAM_TLS_REQUIRED=true: ${url}`);
+      }
+    }
+  }
   if (sessionCheck === "identity") {
     if (!upstreams.auth) throw new Error("GATEWAY_SESSION_CHECK=identity requiere GATEWAY_AUTH_URL");
     if (authMode !== "jwt") throw new Error("GATEWAY_SESSION_CHECK=identity requiere GATEWAY_AUTH_MODE=jwt");
@@ -149,5 +164,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): GatewayConfig 
     sessionCheck,
     sessionCacheTtlMs: integer(env, "GATEWAY_SESSION_CACHE_TTL_MS", 5_000),
     sessionCacheMax: Math.max(1, integer(env, "GATEWAY_SESSION_CACHE_MAX", 10_000)),
+    peerUrls,
+    peerTimeoutMs: integer(env, "GATEWAY_PEER_TIMEOUT_MS", 1_000),
   };
 }

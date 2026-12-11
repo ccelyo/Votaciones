@@ -7,16 +7,21 @@
 
 import { randomUUID } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
+import type { TLSSocket } from "node:tls";
 
 import type { GatewayConfig } from "./config.ts";
 import { createJwksResolver, JwksUnavailableError, JwtError, type Principal, verifyJwt } from "./jwt.ts";
 import { RateLimiter } from "./rateLimit.ts";
 import { buildUpstreamPath, Router } from "./router.ts";
 import { HEALTH_PATHS, type RouteDefinition, ROUTES, type ServiceName } from "./routes.ts";
-import { createSessionVerifier, SessionRevokedError, SessionUnavailableError } from "./session.ts";
+import { createSessionVerifier, hashToken, SessionRevokedError, SessionUnavailableError } from "./session.ts";
 
 export interface GatewayDeps {
   fetch?: typeof fetch;
+  /** Transporte hacia las otras réplicas del Gateway (por defecto, `fetch`). */
+  peerFetch?: typeof fetch;
+  /** ¿La petición viene de otra réplica del Gateway? Por defecto, por el certificado mTLS. */
+  isPeer?: (req: IncomingMessage) => boolean;
   now?: () => number;
   log?: (entry: Record<string, unknown>) => void;
 }
@@ -30,6 +35,20 @@ const ALLOWED_METHODS = "GET, POST, PATCH, PUT, DELETE, OPTIONS";
 const ALLOWED_HEADERS = "Authorization, Content-Type, Accept, Accept-Language";
 // Un cliente de otro origen (la app web en :8092) solo puede leer las cabeceras listadas.
 const EXPOSED_HEADERS = "X-Request-Id";
+// Aviso de invalidación entre réplicas del Gateway. No está en el catálogo de rutas
+// y solo lo acepta otra réplica (certificado mTLS con `DNS:gateway`): una petición
+// externa, que llega con el certificado del WAF o de Platform, recibe un 404.
+const PEER_INVALIDATE_PATH = "/internal/sessions/invalidate";
+const TOKEN_HASH = /^[0-9a-f]{64}$/;
+
+/** Otra réplica del Gateway: conexión TLS autorizada con `DNS:gateway` en el SAN. */
+function peerByCertificate(req: IncomingMessage): boolean {
+  const socket = req.socket as TLSSocket;
+  if (typeof socket.getPeerCertificate !== "function" || !socket.authorized) return false;
+  const sans = socket.getPeerCertificate().subjectaltname?.split(", ") ?? [];
+  return sans.includes("DNS:gateway");
+}
+
 // `/readyz` es público y cada consulta abre una petición mTLS por servicio: se reutiliza
 // el resultado unos segundos y las consultas simultáneas comparten la misma ronda.
 const READINESS_CACHE_MS = 2_000;
@@ -65,6 +84,8 @@ class HttpError extends Error {
 
 export function createGateway(config: GatewayConfig, deps: GatewayDeps = {}) {
   const doFetch = deps.fetch ?? fetch;
+  const peerFetch = deps.peerFetch ?? fetch;
+  const isPeer = deps.isPeer ?? peerByCertificate;
   const now = deps.now ?? Date.now;
   const log = deps.log ?? ((entry) => console.log(JSON.stringify(entry)));
   const router = new Router(ROUTES);
@@ -291,16 +312,78 @@ export function createGateway(config: GatewayConfig, deps: GatewayDeps = {}) {
       }
     }
     if (!res.hasHeader("cache-control")) res.setHeader("Cache-Control", "no-store");
-    res.end(payload);
 
+    // La revocación se aplica en todas las réplicas ANTES de responder: cuando el
+    // cliente recibe el 2xx del logout, ninguna réplica acepta ya el token.
     if (sessions && auth && status >= 200 && status < 300) {
-      if (route.path === "/api/auth/logout") sessions.invalidateToken(auth.token);
+      if (route.path === "/api/auth/logout") {
+        sessions.invalidateToken(auth.token);
+        await notifyPeers({ tokenHash: hashToken(auth.token) }, requestId);
+      }
       if (route.method === "PATCH" && route.path === "/api/auth/users/:userId") {
         const userId = patchedUserId(payload, params.userId);
-        if (userId) sessions.invalidateUser(userId);
+        if (userId) {
+          sessions.invalidateUser(userId);
+          await notifyPeers({ userId }, requestId);
+        }
       }
     }
+    res.end(payload);
     return status;
+  }
+
+  /**
+   * Avisa a las réplicas del Gateway para que vacíen la sesión de su caché. Un fallo
+   * no bloquea la respuesta: una réplica apagada no atiende tráfico y una reiniciada
+   * arranca con la caché vacía. Solo viaja el hash del token, nunca el token.
+   */
+  async function notifyPeers(change: { tokenHash?: string; userId?: string }, requestId: string): Promise<void> {
+    if (config.peerUrls.length === 0) return;
+    const results = await Promise.allSettled(
+      config.peerUrls.map(async (peer) => {
+        const response = await peerFetch(`${peer}${PEER_INVALIDATE_PATH}`, {
+          method: "POST",
+          headers: { "content-type": "application/json", "x-request-id": requestId },
+          body: JSON.stringify(change),
+          redirect: "manual",
+          signal: AbortSignal.timeout(config.peerTimeoutMs),
+        });
+        await response.body?.cancel();
+        if (response.status !== 204) throw new Error(`http ${response.status}`);
+      }),
+    );
+    results.forEach((result, index) => {
+      if (result.status === "rejected") {
+        log({
+          level: "warn",
+          requestId,
+          message: "session invalidation not delivered to peer",
+          peer: config.peerUrls[index],
+          error: String(result.reason),
+        });
+      }
+    });
+  }
+
+  /** `POST /internal/sessions/invalidate` desde otra réplica: `{tokenHash?, userId?}`. */
+  async function receivePeerInvalidation(req: IncomingMessage, requestId: string): Promise<void> {
+    const body = await readBody(req);
+    let change: { tokenHash?: unknown; userId?: unknown };
+    try {
+      change = JSON.parse(body?.toString("utf8") ?? "") as typeof change;
+    } catch {
+      throw new HttpError(400, "invalid_request", "La solicitud no es válida.");
+    }
+    const tokenHash = change?.tokenHash;
+    const userId = change?.userId;
+    const validHash = typeof tokenHash === "string" && TOKEN_HASH.test(tokenHash);
+    const validUser = typeof userId === "string" && userId.length > 0 && userId.length <= 64;
+    if ((tokenHash !== undefined && !validHash) || (userId !== undefined && !validUser) || (!validHash && !validUser)) {
+      throw new HttpError(400, "invalid_request", "La solicitud no es válida.");
+    }
+    if (validHash) sessions?.invalidateTokenHash(tokenHash);
+    if (validUser) sessions?.invalidateUser(userId);
+    log({ level: "info", requestId, message: "session invalidated by peer", token: validHash, user: validUser });
   }
 
   /**
@@ -425,6 +508,12 @@ export function createGateway(config: GatewayConfig, deps: GatewayDeps = {}) {
         const result = await cachedReadiness();
         if (!result.ok) log({ level: "warn", requestId, message: "readiness degraded", services: result.services });
         sendJson(res, (status = result.ok ? 200 : 503), { status: result.ok ? "ready" : "degraded" });
+        return;
+      }
+      if (method === "POST" && url.pathname === PEER_INVALIDATE_PATH && isPeer(req)) {
+        await receivePeerInvalidation(req, requestId);
+        res.statusCode = status = 204;
+        res.end();
         return;
       }
       if (method === "GET" && url.pathname === "/api") {

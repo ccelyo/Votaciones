@@ -48,6 +48,12 @@ x-netfw: &netfw
   build: ./security/netfw
   image: espivota/netfw:dev
   cap_add: [NET_ADMIN, NET_RAW]
+  # Si el servicio se reinicia (`docker compose restart <x>`), el sidecar sale con
+  # error y Docker lo vuelve a arrancar en el espacio de red nuevo (security/netfw/acl.sh).
+  # OJO en las demos de falla: tras `docker compose stop <x>` Docker no puede
+  # reiniciar el sidecar (el servicio está apagado) y desiste. Para devolver el
+  # servicio, arrancar los dos: `docker compose start <x> <x>-fw` (o `docker compose up -d`).
+  restart: unless-stopped
 
 # --- Prototipo 4: réplicas con nombre propio -------------------------------------
 # Gateway e Identity corren como `<servicio>-1..3` y no con `deploy.replicas`: cada
@@ -109,6 +115,23 @@ x-identity: &identity
     vote-link-net:       # llama a Ballot (gRPC 9091)
       aliases: [identity]
 
+# Redes de cada réplica del Gateway (se combinan con su alias en gw-peer-net).
+x-gateway-nets: &gateway-nets
+  waf-api-net:           # lo llama el WAF (API externa)
+    aliases: [gateway]
+  frontend-net:          # lo llama Platform (SSR/BFF)
+    aliases: [gateway]
+  gw-identity-net:
+    aliases: [gateway]
+  gw-ballot-net:
+    aliases: [gateway]
+  gw-tally-net:
+    aliases: [gateway]
+  gw-analytics-net:
+    aliases: [gateway]
+  gw-notification-net:
+    aliases: [gateway]
+
 x-gateway: &gateway
   build: ./gateway
   image: espivota/gateway:dev
@@ -161,25 +184,15 @@ x-gateway: &gateway
     GATEWAY_ALLOWED_ORIGINS: https://localhost:${WEB_PORT:-3000},https://127.0.0.1:${WEB_PORT:-3000},http://localhost:${MOBILE_PORT:-8092},http://127.0.0.1:${MOBILE_PORT:-8092}
     # Solo es seguro porque el WAF sobrescribe X-Forwarded-For con la IP real.
     GATEWAY_TRUST_FORWARDED_FOR: "true"
+    # Prototipo 4: con 3 réplicas, cada una tiene su caché de sesiones. Tras un
+    # logout o un PATCH de usuario, la réplica que lo atiende avisa a las demás
+    # (mTLS por gw-peer-net) antes de responder: la revocación sigue siendo inmediata.
+    GATEWAY_PEER_URLS: https://gateway-1-peer:8088,https://gateway-2-peer:8088,https://gateway-3-peer:8088
   volumes:
     - ./.dev-certs/gateway:/run/certs:ro
     - ./.dev-certs/ca-public:/run/ca:ro
   expose: ["8088"]
-  networks:
-    waf-api-net:           # lo llama el WAF (API externa)
-      aliases: [gateway]
-    frontend-net:          # lo llama Platform (SSR/BFF)
-      aliases: [gateway]
-    gw-identity-net:
-      aliases: [gateway]
-    gw-ballot-net:
-      aliases: [gateway]
-    gw-tally-net:
-      aliases: [gateway]
-    gw-analytics-net:
-      aliases: [gateway]
-    gw-notification-net:
-      aliases: [gateway]
+  networks: *gateway-nets
 
 services:
   # Development-only CA and service certificates. Production must use
@@ -408,6 +421,10 @@ services:
   # no deben poder llamarlo: su ACL solo admite al WAF y a Platform.
   gateway-1:
     <<: *gateway
+    networks:
+      <<: *gateway-nets
+      gw-peer-net:           # aviso de invalidación entre réplicas (solo aquí existe gateway-1-peer)
+        aliases: [gateway-1-peer]
 
   gateway-1-fw:
     <<: *netfw
@@ -418,9 +435,14 @@ services:
       FW_ALLOW: >-
         tcp:8088:10.89.21.0/24
         tcp:8088:10.89.22.0/24
+        tcp:8088:10.89.79.0/24
 
   gateway-2:
     <<: *gateway
+    networks:
+      <<: *gateway-nets
+      gw-peer-net:           # aviso de invalidación entre réplicas (solo aquí existe gateway-2-peer)
+        aliases: [gateway-2-peer]
 
   gateway-2-fw:
     <<: *netfw
@@ -431,9 +453,14 @@ services:
       FW_ALLOW: >-
         tcp:8088:10.89.21.0/24
         tcp:8088:10.89.22.0/24
+        tcp:8088:10.89.79.0/24
 
   gateway-3:
     <<: *gateway
+    networks:
+      <<: *gateway-nets
+      gw-peer-net:           # aviso de invalidación entre réplicas (solo aquí existe gateway-3-peer)
+        aliases: [gateway-3-peer]
 
   gateway-3-fw:
     <<: *netfw
@@ -444,6 +471,7 @@ services:
       FW_ALLOW: >-
         tcp:8088:10.89.21.0/24
         tcp:8088:10.89.22.0/24
+        tcp:8088:10.89.79.0/24
 
   platform:
     build:
@@ -782,6 +810,7 @@ networks:
   mq-notification-net: { internal: true, ipam: { config: [{ subnet: 10.89.64.0/24 }] } }
 
   # --- Prototipo 4: redes de los componentes nuevos (10.89.70-79) ---------------
+  # gw-peer-net (10.89.79) ya está en uso: aviso de invalidación entre réplicas del Gateway.
   # Compose solo crea las redes que algún servicio usa: hasta que su dueño conecte
   # el componente, declararlas aquí no cambia nada. Cada componente que recibe
   # conexiones lleva su sidecar `<x>-fw` (ancla *netfw) con una ACL de entrada:
@@ -794,7 +823,7 @@ networks:
   #
   # FW_ALLOW esperado (proto:puerto:origen[:destino], ver security/netfw/acl.sh):
   #   lb-gateway        tcp:8088:10.89.70.0/24 y tcp:8088:10.89.22.0/24 (WAF y Platform)
-  #   gateway-N         + tcp:8088:10.89.71.0/24 (solo desde lb-gateway)
+  #   gateway-N         + tcp:8088:10.89.71.0/24 (solo desde lb-gateway); ya tiene 10.89.79.0/24 (pares)
   #   lb-identity       tcp:8000:10.89.72.0/24 (solo las réplicas del Gateway)
   #   identity-N        + tcp:8000:10.89.73.0/24 (solo desde lb-identity)
   #   redis             tcp:6379:10.89.74.0/24
@@ -814,6 +843,7 @@ networks:
   mq-cluster-net:    { internal: true, ipam: { config: [{ subnet: 10.89.76.0/24 }] } }  # rabbitmq-1..3 entre sí
   pg-repl-net:       { internal: true, ipam: { config: [{ subnet: 10.89.77.0/24 }] } }  # postgres -> postgres-replica
   interop-net:       { internal: true, ipam: { config: [{ subnet: 10.89.78.0/24 }] } }  # interop-adapter <-> mock SOAP, identity
+  gw-peer-net:       { internal: true, ipam: { config: [{ subnet: 10.89.79.0/24 }] } }  # gateway-N <-> gateway-N (invalidación de sesiones)
 
 volumes:
   postgres-data:
