@@ -1,0 +1,25 @@
+# verify-segmentation.sh (extracto: interoperabilidad) — 2026-12-11T17:50:02Z
+  [OK]    interop-adapter-fw: política INPUT DROP, 1 flujo(s) permitido(s)
+  [OK]    interop-adapter sin NET_ADMIN
+  [OK]    soap-registry-fw: política INPUT DROP, 1 flujo(s) permitido(s)
+  [OK]    soap-registry sin NET_ADMIN
+  [OK]    interop-adapter sin puertos en el host
+  [OK]    interop-adapter-fw sin puertos en el host
+  [OK]    soap-registry sin puertos en el host
+  [OK]    soap-registry-fw sin puertos en el host
+  [OK]    gateway-1 -> https://interop-adapter:8000/health HTTP 200 (mTLS)
+  [OK]    interop-adapter -> https://identity:8000/health HTTP 200 (mTLS)
+  [OK]    interop-adapter -> https://soap-registry:8443/soap?wsdl HTTP 200 (mTLS)
+  [OK]    gateway-1 -> soap-registry:8443 sin red compartida (nombre no resuelve) — el registro externo solo lo llama el Adapter
+  [OK]    identity-1 -> interop-adapter:8000 descartado por la ACL de entrada
+  [OK]    identity-1 -> soap-registry:8443 sin red compartida (nombre no resuelve)
+  [OK]    soap-registry -> gateway:8088 sin red compartida (nombre no resuelve) — el sistema externo no alcanza a Espivota
+  [OK]    soap-registry -> identity:8000 sin red compartida (nombre no resuelve) — el sistema externo no alcanza a Espivota
+  [OK]    soap-registry -> interop-adapter:8000 descartado por la ACL de entrada — el sistema externo no alcanza a Espivota
+  [OK]    interop-adapter -> ballot:8080 sin red compartida (nombre no resuelve)
+  [OK]    interop-adapter -> gateway:8088 descartado por la ACL de entrada
+  [OK]    interop-adapter -> postgres:5432 sin red compartida (nombre no resuelve)
+  [OK]    interop-adapter -> postgres-census:5432 sin red compartida (nombre no resuelve)
+  [OK]    interop-adapter -> rabbitmq:5672 sin red compartida (nombre no resuelve)
+  [OK]    interop-adapter -> tally:8092 sin red compartida (nombre no resuelve)
+Resumen: 228 correctas, 0 fallidas

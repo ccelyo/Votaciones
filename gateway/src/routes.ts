@@ -10,7 +10,8 @@ export type ServiceName =
   | "ballot"
   | "tally"
   | "analytics"
-  | "notifications";
+  | "notifications"
+  | "interop";
 
 /**
  * - `public`: sin autenticación.
@@ -66,6 +67,9 @@ export const ROUTES: readonly RouteDefinition[] = [
   { method: "POST", path: "/api/identity/elections/:electionId/voters", service: "identity", upstreamPath: "/elections/:electionId/voters", access: "admin", description: "Inscribe un votante" },
   { method: "PATCH", path: "/api/identity/elections/:electionId/voters/:userId", service: "identity", upstreamPath: "/elections/:electionId/voters/:userId", access: "admin", description: "Cambia la elegibilidad" },
 
+  // --- Interoperabilidad (Prototipo 4): registro externo SOAP -> padrón -------
+  { method: "POST", path: "/api/interop/elections/:electionId/census-import", service: "interop", upstreamPath: "/elections/:electionId/census-import", access: "admin", description: "Importa un padrón del registro externo (SOAP) en la elección" },
+
   // --- Ballot (Andres): ruta anónima ----------------------------------------
   { method: "POST", path: "/api/ballots", service: "ballot", upstreamPath: "/v1/ballots", access: "anonymous", rateTier: "ballot", description: "Papeleta cifrada + token anónimo; devuelve el recibo" },
   { method: "GET", path: "/api/ballots/elections/:electionId/parameters", service: "ballot", upstreamPath: "/v1/elections/:electionId/parameters", access: "anonymous", rateTier: "ballot", description: "Parámetros publicados de la urna" },
@@ -97,4 +101,5 @@ export const HEALTH_PATHS: Record<ServiceName, string> = {
   tally: "/healthz",
   analytics: "/healthz",
   notifications: "/healthz",
+  interop: "/health",
 };

@@ -93,6 +93,7 @@ async function startGateway(
     GATEWAY_BALLOT_URL: upstreamUrl,
     GATEWAY_ANALYTICS_URL: upstreamUrl,
     GATEWAY_TALLY_URL: upstreamUrl,
+    GATEWAY_INTEROP_URL: upstreamUrl,
     GATEWAY_ALLOWED_ORIGINS: "http://localhost:3000",
     GATEWAY_SESSION_CHECK: "off",
     ...env,
@@ -426,6 +427,12 @@ describe("operaciones administrativas en el catálogo", () => {
     { method: "POST", path: "/api/auth/users", upstream: "/users", body: '{"username":"u","password":"p","role":"voter"}' },
     { method: "PATCH", path: "/api/auth/users/5", upstream: "/users/5", body: '{"is_active":false}' },
     { method: "POST", path: "/api/elections/7/open", upstream: "/elections/7/open" },
+    {
+      method: "POST",
+      path: "/api/interop/elections/7/census-import",
+      upstream: "/elections/7/census-import",
+      body: '{"codigo_padron":"PADRON-2026-CONSEJO"}',
+    },
   ];
 
   test("un votante recibe 403 y no llega al servicio", async () => {
@@ -454,6 +461,9 @@ describe("operaciones administrativas en el catálogo", () => {
       operations.map((op) => `${op.method} ${op.upstream}`),
     );
     assert.equal(recorded[1]?.body, '{"is_active":false}');
+    // El Adapter de interoperabilidad no tiene privilegios propios: recibe el token del
+    // administrador y se lo reenvía a Identity (token relay).
+    assert.equal(recorded[3]?.headers.authorization, `Bearer ${adminToken}`);
   });
 
   test("DELETE sobre un usuario no existe: 405 con Allow: PATCH", async () => {
@@ -984,7 +994,7 @@ describe("respuestas saneadas", () => {
       assert.ok(first > 0);
       await fetch(`${fresh.url}/readyz`);
       // Una sola ronda (una consulta por servicio configurado) para las cuatro peticiones.
-      assert.equal(first, 6);
+      assert.equal(first, 7); // auth, election, identity, ballot, analytics, tally, interop
       assert.equal(recorded.length, first);
     } finally {
       fresh.close();

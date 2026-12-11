@@ -1,0 +1,23 @@
+[project]
+name = "interop-adapter"
+version = "0.1.0"
+description = "Adapter / Anti-Corruption Layer: importa el padrón de un registro externo SOAP/XML a Espivota (REST/JSON)"
+readme = "README.md"
+requires-python = ">=3.13"
+dependencies = [
+    "defusedxml>=0.7.1",
+    "fastapi[standard]>=0.115.0",
+    "httpx>=0.28.0",
+    "pydantic-settings>=2.7.0",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3.0",
+    "pytest-asyncio>=0.25.0",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+asyncio_mode = "auto"
