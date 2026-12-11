@@ -73,11 +73,11 @@ expect() {
   done <<<"$results"
 }
 
-# tls <origen> <cert> <url>: GET con mTLS desde el espacio de red del origen.
+# tls <origen> <cert> <url> [args de curl]: GET con mTLS desde el espacio de red del origen.
 tls() {
   docker run --rm --network "container:$(cid "$1")" \
     -v "$CERTS_ABS/$2:/c:ro" -v "$CERTS_ABS/ca-public:/ca:ro" --entrypoint curl "$IMG" \
-    -s -o /dev/null -m 8 -w '%{http_code}' --cacert /ca/ca.crt --cert /c/tls.crt --key /c/tls.key "$3" 2>/dev/null
+    -s -o /dev/null -m 8 -w '%{http_code}' --cacert /ca/ca.crt --cert /c/tls.crt --key /c/tls.key "$3" "${@:4}" 2>/dev/null
 }
 
 # --- 0. ACL de entrada por servicio ------------------------------------------
@@ -126,6 +126,11 @@ for spec in "gateway-1|gateway|https://identity:8000/health" "gateway-1|gateway|
   case "$c" in 2??|3??) ok "$src -> $url HTTP $c (mTLS)";; *) bad "$src -> $url HTTP $c";; esac
 done
 for r in $(reps identity); do expect A "$r" "ballot:9091 blind-signature:8100 postgres:5432 postgres-census:5432"; done
+# Prototipo 4: las réplicas del Gateway se avisan las invalidaciones por gw-peer-net.
+expect A gateway-1 "gateway-2-peer:8088 gateway-3-peer:8088"
+# Como el Gateway (servername "gateway"): se conecta a gateway-3-peer y se verifica el
+# certificado contra `gateway`, que es el nombre que lleva en el SAN.
+c=$(tls gateway-2 gateway "https://gateway:8088/healthz" --connect-to gateway:8088:gateway-3-peer:8088); [ "$c" = 200 ] && ok "gateway-2 -> gateway-3-peer HTTP $c (mTLS entre réplicas)" || bad "gateway-2 -> gateway-3-peer HTTP $c"
 expect A ballot "mongo:27017 rabbitmq:5672"
 expect A election "postgres-elections:5432 rabbitmq:5672"
 expect A tally "rabbitmq:5672"
@@ -137,6 +142,8 @@ echo "3. Conexiones no necesarias (servicio comprometido intentando moverse)"
 for r in $(reps gateway); do expect D "$r" "ballot:9091" "riesgo 1 del Lab 5 (gRPC de administración de Ballot)"; done
 expect D gateway-1 "postgres:5432 postgres-census:5432 postgres-elections:5432 mongo:27017 mongo-results:27017 notifications-mongo:27017 rabbitmq:5672 rabbitmq:15672 blind-signature:8100 election:8000 platform:3000 waf:8444"
 for r in $(reps identity); do expect D "$r" "ballot:8080" "riesgo 2 del Lab 5"; done
+expect D identity-1 "gateway-2-peer:8088" "la red de avisos entre réplicas es solo del Gateway"
+expect D waf "gateway-1-peer:8088"
 expect D identity-1 "mongo:27017 rabbitmq:5672 election:8000 gateway:8088 tally:8092"
 expect D notification "rabbitmq:15672" "riesgo 3 del Lab 5 (API de gestión, guest/guest)"
 expect D notification "tally:8092" "riesgo 4 del Lab 5"

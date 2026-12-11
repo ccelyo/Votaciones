@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 
 import type { Principal } from "../src/jwt.ts";
-import { createSessionVerifier, SessionRevokedError, SessionUnavailableError } from "../src/session.ts";
+import { createSessionVerifier, hashToken, SessionRevokedError, SessionUnavailableError } from "../src/session.ts";
 
 const URL = "https://identity:8000";
 const T0 = 1_800_000_000_000;
@@ -130,6 +130,15 @@ describe("createSessionVerifier", () => {
     const { identity, verifier } = setup();
     await verifier.verify("tok-a", principal());
     verifier.invalidateToken("tok-a");
+    identity.reply(401, {});
+    await assert.rejects(verifier.verify("tok-a", principal()), SessionRevokedError);
+    assert.equal(identity.calls.length, 2);
+  });
+
+  test("invalidateTokenHash (aviso de otra réplica) fuerza una nueva consulta", async () => {
+    const { identity, verifier } = setup();
+    await verifier.verify("tok-a", principal());
+    verifier.invalidateTokenHash(hashToken("tok-a"));
     identity.reply(401, {});
     await assert.rejects(verifier.verify("tok-a", principal()), SessionRevokedError);
     assert.equal(identity.calls.length, 2);
