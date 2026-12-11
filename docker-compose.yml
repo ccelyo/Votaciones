@@ -10,6 +10,10 @@
 #   RabbitMQ  UI de gestión NO publicada; para desarrollo, en 127.0.0.1:15672:
 #             docker compose -f docker-compose.yml -f docker-compose.rabbitmq-ui.yml up -d
 #
+# Prototipo 4: Gateway e Identity corren con 3 réplicas con nombre propio
+# (gateway-1..3, identity-1..3; ver las anclas x-gateway / x-identity). Para ver
+# sus logs: docker compose logs gateway-1 gateway-2 gateway-3
+#
 # Platform, Gateway, Identity, Election, Ballot, Tally, Analytics, Notification,
 # RabbitMQ y todas las bases de datos NO se publican en el host: se llega a la web y a la API
 # solo a través del WAF, y a los servicios solo a través del Gateway.
@@ -44,7 +48,138 @@ x-netfw: &netfw
   build: ./security/netfw
   image: espivota/netfw:dev
   cap_add: [NET_ADMIN, NET_RAW]
-  restart: unless-stopped
+
+# --- Prototipo 4: réplicas con nombre propio -------------------------------------
+# Gateway e Identity corren como `<servicio>-1..3` y no con `deploy.replicas`: cada
+# réplica necesita su propio sidecar `<servicio>-N-fw`, y `network_mode:
+# service:<x>` solo se ata a un contenedor con nombre. Las anclas de abajo tienen
+# la configuración común y cada réplica la hereda con `<<: *gateway` o `<<: *identity`.
+#
+# Todas las réplicas declaran el alias de red `gateway`/`identity`. Por eso los
+# clientes (WAF, Platform, Gateway) siguen llamando a https://gateway:8088 o
+# https://identity:8000, y el DNS de Docker reparte las conexiones por round-robin.
+# Cuando exista el balanceador (escenario D1), el alias pasa al `lb-*`.
+# Los certificados de .dev-certs/<servicio> incluyen en su SAN el nombre lógico y
+# el de cada réplica (security/dev-certs/main.go).
+
+x-identity-deps: &identity-deps
+  dev-certificates:
+    condition: service_completed_successfully
+  postgres:
+    condition: service_healthy
+  postgres-census:
+    condition: service_healthy
+  blind-signature:
+    condition: service_healthy
+  ballot:
+    condition: service_started
+
+x-identity: &identity
+  build: ./identity
+  image: espivota/identity:dev
+  depends_on: *identity-deps
+  environment:
+    DATABASE_URL: postgresql://votaciones:votaciones@postgres:5432/votaciones
+    IDENTITY_CENSUS_DATABASE_URL: postgresql://census:census@postgres-census:5432/census
+    IDENTITY_BLIND_SIGNATURE_URL: http://blind-signature:8100
+    IDENTITY_BLIND_SIGNATURE_API_KEY: ${BLINDSIG_API_KEY:-dev-only-blindsig-token}
+    IDENTITY_BALLOT_GRPC_ADDR: ballot:9091
+    IDENTITY_BALLOT_GRPC_TLS: "true"
+    IDENTITY_BALLOT_GRPC_CA_FILE: /run/ca/ca.crt
+    IDENTITY_BALLOT_GRPC_CERT_FILE: /run/certs/tls.crt
+    IDENTITY_BALLOT_GRPC_KEY_FILE: /run/certs/tls.key
+    IDENTITY_TLS_REQUIRED: "true"
+    IDENTITY_TLS_CERT_FILE: /run/certs/tls.crt
+    IDENTITY_TLS_KEY_FILE: /run/certs/tls.key
+    IDENTITY_TLS_CLIENT_CA_FILE: /run/ca/ca.crt
+    IDENTITY_ALLOWED_ORIGINS: https://localhost:${WEB_PORT:-3000},https://127.0.0.1:${WEB_PORT:-3000}
+    IDENTITY_MFA_CODE: "123456"
+  volumes:
+    - identity-keys:/app/keys
+    - ./.dev-certs/identity:/run/certs:ro
+    - ./.dev-certs/ca-public:/run/ca:ro
+  expose: ["8000"]
+  networks:
+    gw-identity-net:     # lo llama el Gateway (HTTPS 8000)
+      aliases: [identity]
+    identity-data-net:   # postgres y postgres-census
+      aliases: [identity]
+    signer-net:          # llama a blind-signature (HTTP 8100)
+      aliases: [identity]
+    vote-link-net:       # llama a Ballot (gRPC 9091)
+      aliases: [identity]
+
+x-gateway: &gateway
+  build: ./gateway
+  image: espivota/gateway:dev
+  depends_on:
+    dev-certificates:
+      condition: service_completed_successfully
+    # Basta con la primera réplica de Identity: las otras pueden caerse en las demos.
+    identity-1:
+      condition: service_healthy
+    ballot:
+      condition: service_started
+    analytics:
+      condition: service_started
+    notification:
+      condition: service_started
+    tally:
+      condition: service_healthy
+  environment:
+    # Auth y Election aún viven dentro de identity: cuando se separen, solo
+    # cambian estas URLs.
+    GATEWAY_AUTH_URL: https://identity:8000
+    GATEWAY_ELECTION_URL: https://identity:8000
+    GATEWAY_IDENTITY_URL: https://identity:8000
+    GATEWAY_BALLOT_URL: https://ballot:8080
+    GATEWAY_ANALYTICS_URL: https://analytics:8090
+    GATEWAY_NOTIFICATIONS_URL: https://notification:3000
+    GATEWAY_TALLY_URL: https://tally:8092
+    GATEWAY_TLS_REQUIRED: "true"
+    GATEWAY_TLS_CERT_FILE: /run/certs/tls.crt
+    GATEWAY_TLS_KEY_FILE: /run/certs/tls.key
+    GATEWAY_TLS_CLIENT_CA_FILE: /run/ca/ca.crt
+    GATEWAY_UPSTREAM_TLS_REQUIRED: "true"
+    GATEWAY_UPSTREAM_TLS_CA_FILE: /run/ca/ca.crt
+    GATEWAY_UPSTREAM_TLS_CERT_FILE: /run/certs/tls.crt
+    GATEWAY_UPSTREAM_TLS_KEY_FILE: /run/certs/tls.key
+    # El POST de Tally es síncrono: descuenta y responde con el conteo. Debe
+    # poder superar el timeout global por defecto del Gateway (10 s).
+    GATEWAY_UPSTREAM_TIMEOUT_MS: ${GATEWAY_UPSTREAM_TIMEOUT_MS:-70000}
+    # JWT RS256 de identity: el Gateway solo usa la clave pública del JWKS, no
+    # comparte ningún secreto. iss/aud deben coincidir con IDENTITY_JWT_ISSUER/_AUDIENCE.
+    GATEWAY_JWKS_URL: https://identity:8000/.well-known/jwks.json
+    GATEWAY_JWT_ISSUER: votaciones-identity
+    GATEWAY_JWT_AUDIENCE: votaciones
+    # Escenario 2 (Reverse Proxy, mediación completa): antes de reenviar una
+    # petición autenticada, el Gateway comprueba la sesión en identity
+    # (GET /auth/me, por gw-identity-net con mTLS). Un logout o una desactivación
+    # tienen efecto en <= TTL de la caché (5 s) sin contactar el servicio destino.
+    GATEWAY_SESSION_CHECK: identity
+    GATEWAY_SESSION_CACHE_TTL_MS: ${GATEWAY_SESSION_CACHE_TTL_MS:-5000}
+    GATEWAY_ALLOWED_ORIGINS: https://localhost:${WEB_PORT:-3000},https://127.0.0.1:${WEB_PORT:-3000},http://localhost:${MOBILE_PORT:-8092},http://127.0.0.1:${MOBILE_PORT:-8092}
+    # Solo es seguro porque el WAF sobrescribe X-Forwarded-For con la IP real.
+    GATEWAY_TRUST_FORWARDED_FOR: "true"
+  volumes:
+    - ./.dev-certs/gateway:/run/certs:ro
+    - ./.dev-certs/ca-public:/run/ca:ro
+  expose: ["8088"]
+  networks:
+    waf-api-net:           # lo llama el WAF (API externa)
+      aliases: [gateway]
+    frontend-net:          # lo llama Platform (SSR/BFF)
+      aliases: [gateway]
+    gw-identity-net:
+      aliases: [gateway]
+    gw-ballot-net:
+      aliases: [gateway]
+    gw-tally-net:
+      aliases: [gateway]
+    gw-analytics-net:
+      aliases: [gateway]
+    gw-notification-net:
+      aliases: [gateway]
 
 services:
   # Development-only CA and service certificates. Production must use
@@ -159,52 +294,57 @@ services:
         tcp:8080:10.89.41.0/24
         tcp:9091:10.89.40.0/24
 
-  identity:
-    build: ./identity
+  # Identity (Auth + Census) con 3 réplicas. La primera crea las llaves de firma
+  # (volumen identity-keys) y las tablas; las otras arrancan cuando ella está sana
+  # y montan las llaves en solo lectura. Así todas firman los JWT con la misma
+  # llave y el JWKS no depende de la réplica que responda.
+  identity-1:
+    <<: *identity
+
+  identity-2:
+    <<: *identity
     depends_on:
-      dev-certificates:
-        condition: service_completed_successfully
-      postgres:
+      <<: *identity-deps
+      identity-1:
         condition: service_healthy
-      postgres-census:
-        condition: service_healthy
-      blind-signature:
-        condition: service_healthy
-      ballot:
-        condition: service_started
-    environment:
-      DATABASE_URL: postgresql://votaciones:votaciones@postgres:5432/votaciones
-      IDENTITY_CENSUS_DATABASE_URL: postgresql://census:census@postgres-census:5432/census
-      IDENTITY_BLIND_SIGNATURE_URL: http://blind-signature:8100
-      IDENTITY_BLIND_SIGNATURE_API_KEY: ${BLINDSIG_API_KEY:-dev-only-blindsig-token}
-      IDENTITY_BALLOT_GRPC_ADDR: ballot:9091
-      IDENTITY_BALLOT_GRPC_TLS: "true"
-      IDENTITY_BALLOT_GRPC_CA_FILE: /run/ca/ca.crt
-      IDENTITY_BALLOT_GRPC_CERT_FILE: /run/certs/tls.crt
-      IDENTITY_BALLOT_GRPC_KEY_FILE: /run/certs/tls.key
-      IDENTITY_TLS_REQUIRED: "true"
-      IDENTITY_TLS_CERT_FILE: /run/certs/tls.crt
-      IDENTITY_TLS_KEY_FILE: /run/certs/tls.key
-      IDENTITY_TLS_CLIENT_CA_FILE: /run/ca/ca.crt
-      IDENTITY_ALLOWED_ORIGINS: https://localhost:${WEB_PORT:-3000},https://127.0.0.1:${WEB_PORT:-3000}
-      IDENTITY_MFA_CODE: "123456"
     volumes:
-      - identity-keys:/app/keys
+      - identity-keys:/app/keys:ro
       - ./.dev-certs/identity:/run/certs:ro
       - ./.dev-certs/ca-public:/run/ca:ro
-    expose: ["8000"]
-    networks:
-      - gw-identity-net    # lo llama el Gateway (HTTPS 8000)
-      - identity-data-net  # postgres y postgres-census
-      - signer-net         # llama a blind-signature (HTTP 8100)
-      - vote-link-net      # llama a Ballot (gRPC 9091)
 
-  identity-fw:
+  identity-3:
+    <<: *identity
+    depends_on:
+      <<: *identity-deps
+      identity-1:
+        condition: service_healthy
+    volumes:
+      - identity-keys:/app/keys:ro
+      - ./.dev-certs/identity:/run/certs:ro
+      - ./.dev-certs/ca-public:/run/ca:ro
+
+  identity-1-fw:
     <<: *netfw
-    network_mode: service:identity
-    depends_on: [identity]
+    network_mode: service:identity-1
+    depends_on: [identity-1]
     environment:
-      FW_NAME: identity
+      FW_NAME: identity-1
+      FW_ALLOW: tcp:8000:10.89.30.0/24
+
+  identity-2-fw:
+    <<: *netfw
+    network_mode: service:identity-2
+    depends_on: [identity-2]
+    environment:
+      FW_NAME: identity-2
+      FW_ALLOW: tcp:8000:10.89.30.0/24
+
+  identity-3-fw:
+    <<: *netfw
+    network_mode: service:identity-3
+    depends_on: [identity-3]
+    environment:
+      FW_NAME: identity-3
       FW_ALLOW: tcp:8000:10.89.30.0/24
 
   # Base «Elections», exclusiva del servicio Election.
@@ -264,76 +404,43 @@ services:
       FW_ALLOW: ""
 
   # Punto de entrada único de los clientes (web SSR, app móvil y CLI).
-  gateway:
-    build: ./gateway
-    depends_on:
-      dev-certificates:
-        condition: service_completed_successfully
-      identity:
-        condition: service_healthy
-      ballot:
-        condition: service_started
-      analytics:
-        condition: service_started
-      notification:
-        condition: service_started
-      tally:
-        condition: service_healthy
-    environment:
-      # Auth y Election aún viven dentro de identity: cuando se separen, solo
-      # cambian estas URLs.
-      GATEWAY_AUTH_URL: https://identity:8000
-      GATEWAY_ELECTION_URL: https://identity:8000
-      GATEWAY_IDENTITY_URL: https://identity:8000
-      GATEWAY_BALLOT_URL: https://ballot:8080
-      GATEWAY_ANALYTICS_URL: https://analytics:8090
-      GATEWAY_NOTIFICATIONS_URL: https://notification:3000
-      GATEWAY_TALLY_URL: https://tally:8092
-      GATEWAY_TLS_REQUIRED: "true"
-      GATEWAY_TLS_CERT_FILE: /run/certs/tls.crt
-      GATEWAY_TLS_KEY_FILE: /run/certs/tls.key
-      GATEWAY_TLS_CLIENT_CA_FILE: /run/ca/ca.crt
-      GATEWAY_UPSTREAM_TLS_REQUIRED: "true"
-      GATEWAY_UPSTREAM_TLS_CA_FILE: /run/ca/ca.crt
-      GATEWAY_UPSTREAM_TLS_CERT_FILE: /run/certs/tls.crt
-      GATEWAY_UPSTREAM_TLS_KEY_FILE: /run/certs/tls.key
-      # El POST de Tally es síncrono: descuenta y responde con el conteo. Debe
-      # poder superar el timeout global por defecto del Gateway (10 s).
-      GATEWAY_UPSTREAM_TIMEOUT_MS: ${GATEWAY_UPSTREAM_TIMEOUT_MS:-70000}
-      # JWT RS256 de identity: el Gateway solo usa la clave pública del JWKS, no
-      # comparte ningún secreto. iss/aud deben coincidir con IDENTITY_JWT_ISSUER/_AUDIENCE.
-      GATEWAY_JWKS_URL: https://identity:8000/.well-known/jwks.json
-      GATEWAY_JWT_ISSUER: votaciones-identity
-      GATEWAY_JWT_AUDIENCE: votaciones
-      # Escenario 2 (Reverse Proxy, mediación completa): antes de reenviar una
-      # petición autenticada, el Gateway comprueba la sesión en identity
-      # (GET /auth/me, por gw-identity-net con mTLS). Un logout o una desactivación
-      # tienen efecto en <= TTL de la caché (5 s) sin contactar el servicio destino.
-      GATEWAY_SESSION_CHECK: identity
-      GATEWAY_SESSION_CACHE_TTL_MS: ${GATEWAY_SESSION_CACHE_TTL_MS:-5000}
-      GATEWAY_ALLOWED_ORIGINS: https://localhost:${WEB_PORT:-3000},https://127.0.0.1:${WEB_PORT:-3000},http://localhost:${MOBILE_PORT:-8092},http://127.0.0.1:${MOBILE_PORT:-8092}
-      # Solo es seguro porque el WAF sobrescribe X-Forwarded-For con la IP real.
-      GATEWAY_TRUST_FORWARDED_FOR: "true"
-    volumes:
-      - ./.dev-certs/gateway:/run/certs:ro
-      - ./.dev-certs/ca-public:/run/ca:ro
-    expose: ["8088"]
-    networks:
-      - waf-api-net          # lo llama el WAF (API externa)
-      - frontend-net         # lo llama Platform (SSR/BFF)
-      - gw-identity-net
-      - gw-ballot-net
-      - gw-tally-net
-      - gw-analytics-net
-      - gw-notification-net
+  # API Gateway con 3 réplicas. Los upstreams comparten red con el Gateway, pero
+  # no deben poder llamarlo: su ACL solo admite al WAF y a Platform.
+  gateway-1:
+    <<: *gateway
 
-  # Los upstreams comparten red con el Gateway, pero no deben poder llamarlo.
-  gateway-fw:
+  gateway-1-fw:
     <<: *netfw
-    network_mode: service:gateway
-    depends_on: [gateway]
+    network_mode: service:gateway-1
+    depends_on: [gateway-1]
     environment:
-      FW_NAME: gateway
+      FW_NAME: gateway-1
+      FW_ALLOW: >-
+        tcp:8088:10.89.21.0/24
+        tcp:8088:10.89.22.0/24
+
+  gateway-2:
+    <<: *gateway
+
+  gateway-2-fw:
+    <<: *netfw
+    network_mode: service:gateway-2
+    depends_on: [gateway-2]
+    environment:
+      FW_NAME: gateway-2
+      FW_ALLOW: >-
+        tcp:8088:10.89.21.0/24
+        tcp:8088:10.89.22.0/24
+
+  gateway-3:
+    <<: *gateway
+
+  gateway-3-fw:
+    <<: *netfw
+    network_mode: service:gateway-3
+    depends_on: [gateway-3]
+    environment:
+      FW_NAME: gateway-3
       FW_ALLOW: >-
         tcp:8088:10.89.21.0/24
         tcp:8088:10.89.22.0/24
@@ -346,7 +453,7 @@ services:
     depends_on:
       dev-certificates:
         condition: service_completed_successfully
-      gateway:
+      gateway-1:
         condition: service_healthy
     environment:
       GATEWAY_URL: https://gateway:8088
@@ -383,7 +490,7 @@ services:
     depends_on:
       dev-certificates:
         condition: service_completed_successfully
-      gateway:
+      gateway-1:
         condition: service_healthy
       platform:
         condition: service_started
@@ -673,6 +780,40 @@ networks:
   mq-tally-net:        { internal: true, ipam: { config: [{ subnet: 10.89.62.0/24 }] } }
   mq-analytics-net:    { internal: true, ipam: { config: [{ subnet: 10.89.63.0/24 }] } }
   mq-notification-net: { internal: true, ipam: { config: [{ subnet: 10.89.64.0/24 }] } }
+
+  # --- Prototipo 4: redes de los componentes nuevos (10.89.70-79) ---------------
+  # Compose solo crea las redes que algún servicio usa: hasta que su dueño conecte
+  # el componente, declararlas aquí no cambia nada. Cada componente que recibe
+  # conexiones lleva su sidecar `<x>-fw` (ancla *netfw) con una ACL de entrada:
+  #
+  #   <x>-fw:
+  #     <<: *netfw
+  #     network_mode: service:<x>
+  #     depends_on: [<x>]
+  #     environment: { FW_NAME: <x>, FW_ALLOW: "tcp:<puerto>:<subred del cliente>" }
+  #
+  # FW_ALLOW esperado (proto:puerto:origen[:destino], ver security/netfw/acl.sh):
+  #   lb-gateway        tcp:8088:10.89.70.0/24 y tcp:8088:10.89.22.0/24 (WAF y Platform)
+  #   gateway-N         + tcp:8088:10.89.71.0/24 (solo desde lb-gateway)
+  #   lb-identity       tcp:8000:10.89.72.0/24 (solo las réplicas del Gateway)
+  #   identity-N        + tcp:8000:10.89.73.0/24 (solo desde lb-identity)
+  #   redis             tcp:6379:10.89.74.0/24
+  #   <servicio>        tcp:<puerto>:10.89.75.2/32  (health check de Consul; fijar
+  #                     consul en ipv4_address 10.89.75.2: discovery-net la comparten todos)
+  #   consul            tcp:8501:10.89.75.0/24 (registro y consultas de catálogo)
+  #   rabbitmq-N        tcp:4369:10.89.76.0/24 y tcp:25672:10.89.76.0/24 (epmd y
+  #                     tráfico del clúster) + tcp:5672 desde las mq-*-net de hoy
+  #   postgres-replica  ninguno de clientes; postgres: tcp:5432:10.89.77.0/24 (réplica)
+  #   interop-adapter   llama al mock SOAP y a identity; mock-soap: tcp:<puerto>:10.89.78.0/24
+  waf-lb-net:        { internal: true, ipam: { config: [{ subnet: 10.89.70.0/24 }] } }  # waf -> lb-gateway
+  lb-gw-net:         { internal: true, ipam: { config: [{ subnet: 10.89.71.0/24 }] } }  # lb-gateway -> gateway-N
+  gw-lbid-net:       { internal: true, ipam: { config: [{ subnet: 10.89.72.0/24 }] } }  # gateway-N -> lb-identity
+  lbid-identity-net: { internal: true, ipam: { config: [{ subnet: 10.89.73.0/24 }] } }  # lb-identity -> identity-N
+  cache-net:         { internal: true, ipam: { config: [{ subnet: 10.89.74.0/24 }] } }  # gateway-N, election -> redis
+  discovery-net:     { internal: true, ipam: { config: [{ subnet: 10.89.75.0/24 }] } }  # servicios <-> consul
+  mq-cluster-net:    { internal: true, ipam: { config: [{ subnet: 10.89.76.0/24 }] } }  # rabbitmq-1..3 entre sí
+  pg-repl-net:       { internal: true, ipam: { config: [{ subnet: 10.89.77.0/24 }] } }  # postgres -> postgres-replica
+  interop-net:       { internal: true, ipam: { config: [{ subnet: 10.89.78.0/24 }] } }  # interop-adapter <-> mock SOAP, identity
 
 volumes:
   postgres-data:

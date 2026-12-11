@@ -25,12 +25,16 @@ PASS=0; FAIL=0
 START=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 
 dc()  { docker compose -p "$P" "$@"; }
+# Prototipo 4: Gateway e Identity corren como <servicio>-1..3 (docker-compose.yml).
+# reps <servicio> -> nombres de servicio de Compose (las réplicas, si las tiene).
+REPLICATED="gateway identity"
+reps() { case " $REPLICATED " in *" $1 "*) echo "$1-1 $1-2 $1-3";; *) echo "$1";; esac; }
 cid() { dc ps -q "$1" 2>/dev/null | head -1; }
 ok()  { PASS=$((PASS+1)); printf '  [OK]    %s\n' "$1"; }
 bad() { FAIL=$((FAIL+1)); printf '  [FALLA] %s\n' "$1"; }
 
 [ -f "$CA" ] || { echo "No se encuentra la CA TLS: $CA (¿se levantó el stack?)" >&2; exit 2; }
-docker image inspect "$IMG" >/dev/null 2>&1 || { echo "Falta la imagen $IMG: docker compose build gateway-fw" >&2; exit 2; }
+docker image inspect "$IMG" >/dev/null 2>&1 || { echo "Falta la imagen $IMG: docker compose build gateway-1-fw" >&2; exit 2; }
 [ -n "$(cid waf)" ] || { echo "El proyecto '$P' no tiene el WAF levantado (P=<proyecto>)" >&2; exit 2; }
 CERTS_ABS=$(cd "$CERTS" && pwd)
 
@@ -78,7 +82,7 @@ tls() {
 
 # --- 0. ACL de entrada por servicio ------------------------------------------
 echo "0. Sidecars de ACL (denegación por defecto) y servicios sin NET_ADMIN"
-for svc in waf platform gateway identity election ballot tally analytics notification rabbitmq; do
+for svc in waf platform $(reps gateway) $(reps identity) election ballot tally analytics notification rabbitmq; do
   rules=$(dc exec -T "$svc-fw" iptables -S INPUT 2>/dev/null)
   if echo "$rules" | grep -q -- '-P INPUT DROP'; then
     ok "$svc-fw: política INPUT DROP, $(echo "$rules" | grep -c -- '--ctstate NEW -j ACCEPT') flujo(s) permitido(s)"
@@ -112,15 +116,16 @@ c=$(curl -s -o /dev/null -m 15 -w '%{http_code}' --cacert "$CA" "https://localho
 
 # --- 2. Flujos permitidos -------------------------------------------------------
 echo "2. Flujos permitidos (tabla de dependencias), con mTLS cuando el servicio lo exige"
-for spec in "gateway|gateway|https://identity:8000/health" "gateway|gateway|https://ballot:8080/healthz" \
-            "gateway|gateway|https://tally:8092/healthz" "gateway|gateway|https://analytics:8090/healthz" \
-            "gateway|gateway|https://notification:3000/healthz" "waf|waf|https://gateway:8088/healthz" \
-            "waf|waf|https://platform:3000/" "platform|platform|https://gateway:8088/healthz" \
+for spec in "gateway-1|gateway|https://identity:8000/health" "gateway-1|gateway|https://ballot:8080/healthz" \
+            "gateway-1|gateway|https://tally:8092/healthz" "gateway-1|gateway|https://analytics:8090/healthz" \
+            "gateway-1|gateway|https://notification:3000/healthz" "gateway-2|gateway|https://identity-3:8000/health" \
+            "gateway-3|gateway|https://identity-2:8000/health" "waf|waf|https://gateway:8088/healthz" \
+            "waf|waf|https://gateway-2:8088/healthz" "waf|waf|https://platform:3000/" "platform|platform|https://gateway:8088/healthz" \
             "tally|tally|https://ballot:8080/healthz"; do
   IFS='|' read -r src cert url <<<"$spec"; c=$(tls "$src" "$cert" "$url")
   case "$c" in 2??|3??) ok "$src -> $url HTTP $c (mTLS)";; *) bad "$src -> $url HTTP $c";; esac
 done
-expect A identity "ballot:9091 blind-signature:8100 postgres:5432 postgres-census:5432"
+for r in $(reps identity); do expect A "$r" "ballot:9091 blind-signature:8100 postgres:5432 postgres-census:5432"; done
 expect A ballot "mongo:27017 rabbitmq:5672"
 expect A election "postgres-elections:5432 rabbitmq:5672"
 expect A tally "rabbitmq:5672"
@@ -129,10 +134,10 @@ expect A notification "notifications-mongo:27017 rabbitmq:5672"
 
 # --- 3. Movimiento lateral desde un servicio comprometido ------------------------
 echo "3. Conexiones no necesarias (servicio comprometido intentando moverse)"
-expect D gateway "ballot:9091" "riesgo 1 del Lab 5 (gRPC de administración de Ballot)"
-expect D gateway "postgres:5432 postgres-census:5432 postgres-elections:5432 mongo:27017 mongo-results:27017 notifications-mongo:27017 rabbitmq:5672 rabbitmq:15672 blind-signature:8100 election:8000 platform:3000 waf:8444"
-expect D identity "ballot:8080" "riesgo 2 del Lab 5"
-expect D identity "mongo:27017 rabbitmq:5672 election:8000 gateway:8088 tally:8092"
+for r in $(reps gateway); do expect D "$r" "ballot:9091" "riesgo 1 del Lab 5 (gRPC de administración de Ballot)"; done
+expect D gateway-1 "postgres:5432 postgres-census:5432 postgres-elections:5432 mongo:27017 mongo-results:27017 notifications-mongo:27017 rabbitmq:5672 rabbitmq:15672 blind-signature:8100 election:8000 platform:3000 waf:8444"
+for r in $(reps identity); do expect D "$r" "ballot:8080" "riesgo 2 del Lab 5"; done
+expect D identity-1 "mongo:27017 rabbitmq:5672 election:8000 gateway:8088 tally:8092"
 expect D notification "rabbitmq:15672" "riesgo 3 del Lab 5 (API de gestión, guest/guest)"
 expect D notification "tally:8092" "riesgo 4 del Lab 5"
 expect D notification "analytics:8090" "riesgo 5 del Lab 5"
@@ -163,7 +168,7 @@ while read -r t r; do [ "$r" = open ] && bad "atacante -> $t CONECTA" || ok "ata
 # Escaneo de TODAS las IP de los servicios y del WAF. Control positivo: el WAF debe
 # verse abierto en 8443/8444 por su IP de edge-net; cualquier otro puerto, abierto
 # o "closed" (alcanzable), es una falla. Sin --host-timeout: un host saltado no cuenta.
-targets=""; for svc in gateway platform identity ballot tally analytics notification rabbitmq postgres mongo waf; do targets="$targets $(ips "$svc")"; done
+targets=""; for svc in $(reps gateway) platform $(reps identity) ballot tally analytics notification rabbitmq postgres mongo waf; do targets="$targets $(ips "$svc")"; done
 PORTS=3000,5432,5672,8000,8080,8088,8090,8092,8443,8444,9091,15672,27017
 scan=$(attack "nmap -n -sT -Pn -T4 --max-retries 0 --initial-rtt-timeout 300ms --max-rtt-timeout 500ms -p $PORTS $targets")
 nhosts=$(echo $targets | wc -w | tr -d ' '); nports=$(echo "$PORTS" | tr ',' '\n' | wc -l | tr -d ' ')
@@ -178,8 +183,9 @@ echo "$scan" | grep -qi 'skipping host' && bad "nmap saltó hosts: el escaneo no
 # --- 5. Registro de intentos denegados ---------------------------------------------
 echo "5. Registro de los intentos denegados (docker compose logs <servicio>-fw)"
 sleep 1
+# Los nombres gateway/identity reparten por DNS entre réplicas: se suman los logs de todas.
 for svc in ballot rabbitmq gateway identity notification election tally analytics; do
-  n=$(dc logs --no-log-prefix --since "$START" "$svc-fw" 2>/dev/null | grep -c 'Flags \[S\]')
+  n=$(dc logs --no-log-prefix --since "$START" $(for r in $(reps "$svc"); do echo "$r-fw"; done) 2>/dev/null | grep -c 'Flags \[S\]')
   [ "$n" -gt 0 ] && ok "$svc-fw registró $n intento(s) denegado(s)" || bad "$svc-fw no registró los intentos denegados"
 done
 echo "   Ejemplo (ballot-fw):"
@@ -195,8 +201,8 @@ if [ -n "${RESTART_TEST:-}" ]; then
   for _ in $(seq 1 30); do [ "$(policy)" = "-P INPUT DROP" ] && break; sleep 1; done
   dt=$(( $(date +%s) - t0 ))
   [ "$(policy)" = "-P INPUT DROP" ] && ok "ACL de ballot reaplicada ${dt} s después del reinicio" || bad "la ACL de ballot no se reaplicó en 30 s"
-  expect D gateway "ballot:9091" "tras el reinicio"
-  expect A identity "ballot:9091"
+  expect D gateway-1 "ballot:9091" "tras el reinicio"
+  expect A identity-1 "ballot:9091"
 fi
 
 echo

@@ -68,7 +68,7 @@ Nota: un *traversal* que sube por encima de la raíz (`/api/../../../../etc/pass
 rechaza nginx con `400` antes de que lo evalúe ModSecurity. También se detiene en el borde.
 
 **Las peticiones bloqueadas no llegan al Gateway:** después de la batería de pruebas,
-`docker compose logs gateway | grep -ciE 'UNION|etc/passwd|script|jndi|sqlmap'` da `0`.
+`docker compose logs gateway-1 gateway-2 gateway-3 | grep -ciE 'UNION|etc/passwd|script|jndi|sqlmap'` da `0`.
 
 ## 2. Sin falsos positivos en el flujo real
 
