@@ -11,13 +11,19 @@ import type { TLSSocket } from "node:tls";
 
 import type { GatewayConfig } from "./config.ts";
 import { createJwksResolver, JwksUnavailableError, JwtError, type Principal, verifyJwt } from "./jwt.ts";
-import { RateLimiter } from "./rateLimit.ts";
+import { readCacheKey, type ReadCache } from "./cache.ts";
+import type { RateDecision, RateLimiter } from "./rateLimit.ts";
 import { buildUpstreamPath, Router } from "./router.ts";
 import { HEALTH_PATHS, type RouteDefinition, ROUTES, type ServiceName } from "./routes.ts";
 import { createSessionVerifier, hashToken, SessionRevokedError, SessionUnavailableError } from "./session.ts";
 
 export interface GatewayDeps {
   fetch?: typeof fetch;
+  rateLimiter?: RateLimiter;
+  readCache?: ReadCache;
+  cacheEventsConnected?: () => boolean;
+  cacheEventsReady?: () => boolean;
+  redisReady?: () => Promise<boolean>;
   /** Transporte hacia las otras réplicas del Gateway (por defecto, `fetch`). */
   peerFetch?: typeof fetch;
   /** ¿La petición viene de otra réplica del Gateway? Por defecto, por el certificado mTLS. */
@@ -30,7 +36,7 @@ export interface GatewayDeps {
 // cabeceras de identidad enviadas por el cliente, etc.) se descarta.
 const REQUEST_HEADERS = ["accept", "accept-language", "content-type"];
 // `Location` no está aquí: se filtra aparte para no revelar hosts internos.
-const RESPONSE_HEADERS = ["content-type", "cache-control", "etag", "last-modified", "retry-after"];
+const RESPONSE_HEADERS = ["content-type", "cache-control", "etag", "last-modified", "retry-after", "vary"];
 const ALLOWED_METHODS = "GET, POST, PATCH, PUT, DELETE, OPTIONS";
 const ALLOWED_HEADERS = "Authorization, Content-Type, Accept, Accept-Language";
 // Un cliente de otro origen (la app web en :8092) solo puede leer las cabeceras listadas.
@@ -89,7 +95,8 @@ export function createGateway(config: GatewayConfig, deps: GatewayDeps = {}) {
   const now = deps.now ?? Date.now;
   const log = deps.log ?? ((entry) => console.log(JSON.stringify(entry)));
   const router = new Router(ROUTES);
-  const limiter = new RateLimiter(config.rateLimits, now);
+  if (!deps.rateLimiter) throw new Error("A shared rate limiter dependency is required");
+  const limiter = deps.rateLimiter;
   const jwks = config.jwksUrl
     ? createJwksResolver({ url: config.jwksUrl, fetch: doFetch, now })
     : undefined;
@@ -230,7 +237,7 @@ export function createGateway(config: GatewayConfig, deps: GatewayDeps = {}) {
     params: Record<string, string>,
     search: string,
     requestId: string,
-    trace: { forwarded: boolean },
+    trace: { forwarded: boolean; cache?: string },
   ): Promise<number> {
     const auth = await authenticate(req, route, requestId);
     const principal = auth?.principal ?? null;
@@ -240,7 +247,47 @@ export function createGateway(config: GatewayConfig, deps: GatewayDeps = {}) {
       throw new HttpError(503, "service_not_configured", "El servicio no está disponible.");
     }
     const body = await readBody(req);
-    const target = `${base}${buildUpstreamPath(route.upstreamPath, params)}${search}`;
+    const upstreamPath = buildUpstreamPath(route.upstreamPath, params);
+    const target = `${base}${upstreamPath}${search}`;
+
+    let responseCacheKey: string | undefined;
+    if (route.method === "GET" && route.cache && config.readCacheTtlMs > 0 && deps.readCache) {
+      if (deps.cacheEventsConnected && !deps.cacheEventsConnected()) {
+        trace.cache = "bypass";
+      } else {
+        try {
+          const versions = await deps.readCache.getVersions(route.cache);
+          responseCacheKey = readCacheKey({
+            routePath: route.path,
+            params,
+            search,
+            accept: req.headers.accept,
+            acceptLanguage: req.headers["accept-language"],
+            access: route.access,
+            principal,
+            versions,
+          });
+          if (responseCacheKey) {
+            const cached = await deps.readCache.get(responseCacheKey);
+            if (cached) {
+              res.statusCode = 200;
+              for (const [name, value] of Object.entries(cached.headers)) res.setHeader(name, value);
+              if (!res.hasHeader("cache-control")) res.setHeader("Cache-Control", "no-store");
+              res.end(cached.body);
+              trace.cache = "hit";
+              return 200;
+            }
+            trace.cache = "miss";
+          } else {
+            trace.cache = "bypass";
+          }
+        } catch (error) {
+          responseCacheKey = undefined;
+          trace.cache = "bypass";
+          log({ level: "warn", requestId, message: "read cache unavailable; forwarding to upstream", error: String(error) });
+        }
+      }
+    }
 
     let upstream: Response;
     // Desde aquí la petición sale hacia el servicio: queda en la línea de acceso del log
@@ -312,6 +359,39 @@ export function createGateway(config: GatewayConfig, deps: GatewayDeps = {}) {
       }
     }
     if (!res.hasHeader("cache-control")) res.setHeader("Cache-Control", "no-store");
+
+    const cacheControl = upstream.headers.get("cache-control")?.toLowerCase() ?? "";
+    const vary = upstream.headers.get("vary");
+    // Origin is handled by the Gateway's CORS layer and is not forwarded upstream.
+    const cacheableVary =
+      !vary ||
+      vary.split(",").every((header) => ["accept", "accept-language", "origin"].includes(header.trim().toLowerCase()));
+    const responseHeaders: Record<string, string> = {};
+    for (const name of ["content-type", "cache-control", "etag", "last-modified", "vary"]) {
+      const value = upstream.headers.get(name);
+      if (value) responseHeaders[name] = value;
+    }
+    if (
+      responseCacheKey &&
+      deps.readCache &&
+      status === 200 &&
+      payload.length <= config.readCacheMaxBytes &&
+      upstream.headers.get("content-type")?.toLowerCase().includes("application/json") &&
+      !/(?:^|,)\s*(?:private|no-store|no-cache)\b/.test(cacheControl) &&
+      !/(?:^|,)\s*(?:s-maxage|max-age)=0(?:,|$)/.test(cacheControl) &&
+      cacheableVary &&
+      !upstream.headers.has("set-cookie")
+    ) {
+      try {
+        await deps.readCache.set(
+          responseCacheKey,
+          { body: payload.toString("utf8"), headers: responseHeaders },
+          config.readCacheTtlMs,
+        );
+      } catch (error) {
+        log({ level: "warn", requestId, message: "read cache write failed", error: String(error) });
+      }
+    }
 
     // La revocación se aplica en todas las réplicas ANTES de responder: cuando el
     // cliente recibe el 2xx del logout, ninguna réplica acepta ya el token.
@@ -454,6 +534,16 @@ export function createGateway(config: GatewayConfig, deps: GatewayDeps = {}) {
         }
       }),
     );
+    if (deps.redisReady) {
+      try {
+        services.redis = (await deps.redisReady()) ? "ok" : "unreachable";
+      } catch {
+        services.redis = "unreachable";
+      }
+    }
+    if (deps.cacheEventsReady) {
+      services.cacheInvalidation = deps.cacheEventsReady() ? "ok" : "unavailable";
+    }
     return { ok: Object.values(services).every((s) => s === "ok"), services };
   }
 
@@ -483,7 +573,7 @@ export function createGateway(config: GatewayConfig, deps: GatewayDeps = {}) {
     const method = (req.method ?? "GET").toUpperCase();
     let route: RouteDefinition | undefined;
     let status = 500;
-    const trace = { forwarded: false };
+    const trace: { forwarded: boolean; cache?: string } = { forwarded: false };
 
     res.setHeader("X-Content-Type-Options", "nosniff");
     // Correlaciona la respuesta con el log del Gateway, que guarda el detalle que se oculta.
@@ -532,7 +622,13 @@ export function createGateway(config: GatewayConfig, deps: GatewayDeps = {}) {
       }
       route = result.match.route;
 
-      const decision = limiter.check(route.rateTier ?? "default", clientKey(req));
+      let decision: RateDecision;
+      try {
+        decision = await limiter.check(route.rateTier ?? "default", clientKey(req));
+      } catch (error) {
+        log({ level: "error", requestId, message: "shared rate limiter unavailable", error: String(error) });
+        throw new HttpError(503, "rate_limit_unavailable", "No se pudo aplicar el límite de tasa. Intenta más tarde.");
+      }
       res.setHeader("RateLimit-Limit", String(decision.limit));
       res.setHeader("RateLimit-Remaining", String(decision.remaining));
       if (!decision.allowed) {
@@ -567,6 +663,7 @@ export function createGateway(config: GatewayConfig, deps: GatewayDeps = {}) {
         service: route?.service,
         // true solo si la petición salió hacia el servicio destino.
         forwarded: trace.forwarded,
+        cache: trace.cache,
         status,
         ms: now() - started,
       });

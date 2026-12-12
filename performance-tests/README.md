@@ -1,6 +1,6 @@
 # Laboratorio 6 – Performance Testing con k6
 
-Pruebas de rendimiento de **`GET /api/auth/me`** a través del API Gateway de Votaciones. Todo el trabajo del laboratorio vive en esta carpeta; no se modificó ningún microservicio ni `docker-compose.yml`.
+Pruebas de rendimiento de rutas de lectura a través del API Gateway de Votaciones. El escenario por defecto prueba **`GET /api/auth/me`**; `TARGET_PATH` permite medir una ruta `GET` concreta, por ejemplo `/api/analytics/summary`.
 
 ## Qué se prueba
 
@@ -10,7 +10,7 @@ k6 (Nodo B) ──HTTP──▶ Gateway :8088 ──▶ Identity :8000 ──▶
                        (JWKS de Identity)  (SELECT sessions⋈users⋈roles)
 ```
 
-- Endpoint: `GET {BASE_URL}/api/auth/me` con `Authorization: Bearer <JWT>` (ruta `auth/me`, acceso `user`, ver `gateway/src/routes.ts`).
+- Endpoint por defecto: `GET {BASE_URL}/api/auth/me`; se puede elegir otra ruta con `TARGET_PATH`, por ejemplo `GET {BASE_URL}/api/analytics/summary` con `Authorization: Bearer <JWT>` (ver `gateway/src/routes.ts`).
 - Solo lectura: ninguna escritura durante la ventana de medición.
 - El frontend (`platform`, puerto 3000) se despliega junto con el resto y se verifica con un *smoke check*, pero la carga va directa al Gateway.
 
@@ -54,6 +54,30 @@ Escrituras: solo `setup()` inserta ≈28 filas (`mfa_challenges`, `sessions`) po
 
 El Gateway limita peticiones por IP y por minuto (default 300, login 20). Desde un único generador, sin cambios, casi todo sería 429. `deploy/docker-compose.perf.yml` fija `GATEWAY_RATE_LIMIT_DEFAULT=0` y `GATEWAY_RATE_LIMIT_LOGIN=0` **solo en el despliegue de pruebas**; el pre-vuelo de `setup()` aborta si `RateLimit-Limit` no es `0`. No se fijan límites de CPU ni memoria.
 
+### Comparar Cache-Aside
+
+Usa una ruta cacheable, por ejemplo `TARGET_PATH=/api/elections/open`; `/api/analytics/summary`
+no se cachea porque depende de eventos en tiempo real. Ejecuta niveles y repeticiones idénticos
+con `GATEWAY_READ_CACHE_TTL_MS=0` (caché desactivada) y `30000` (activada), recreando las
+tres réplicas del Gateway entre variantes. Define `CACHE_MODE=disabled` o `enabled` para
+etiquetar cada JSON de resultados. La medición baseline histórica de Analytics Summary no es
+comparable con esta ruta.
+
+Primera corrida local exploratoria (12-12-2026; una repetición, rampa 5 s + 30 s sostenidos,
+k6 y SUT en el mismo equipo):
+
+| VUs | Sin caché req/s | p95 | Errores | Con caché req/s | p95 | Errores |
+|---:|---:|---:|---:|---:|---:|---:|
+| 1 | 91,3 | 14,1 ms | 0 % | 123,6 | 10,7 ms | 0 % |
+| 50 | 299,1 | 247,0 ms | 0 % | 896,1 | 90,0 ms | 0 % |
+| 200 | 130,7 | 30 000 ms | 100 % | 966,0 | 378,0 ms | 0 % |
+
+Con 50 VUs el throughput observado fue aproximadamente 3× mayor y p95 64 % menor. La
+corrida sin caché a 200 VUs saturó el pool de Identity (5 conexiones + 10 overflow); ese
+nivel no es una comparación de throughput válida. Son corridas únicas y locales, no una
+medición estadística ni una certificación de capacidad. Los seis resúmenes están en
+`results/summary/runs/cacheaside-local-{disabled,enabled}-vus{1,50,200}.json`.
+
 ## Estructura
 
 ```
@@ -82,7 +106,7 @@ Cada script de bash tiene su equivalente `.ps1` (`deploy/nodeA-up.ps1`, `deploy/
 
 # Nodo B (k6)
 .\performance-tests\scripts\collect-env.ps1 -Role B -AIp <IP_TAILSCALE_A>
-$env:BASE_URL = 'http://<IP_TAILSCALE_A>:8088'; $env:LAB_PASSWORD = '...'; $env:LAB_MFA_CODE = '...'
+$env:BASE_URL = 'https://<IP_TAILSCALE_A>:8088'; $env:TARGET_PATH = '/api/analytics/summary'; $env:LAB_PASSWORD = '...'; $env:LAB_MFA_CODE = '...'; $env:K6_INSECURE_SKIP_TLS_VERIFY = 'true'
 $env:RAMP_S = '5'; $env:HOLD_S = '25'; .\performance-tests\scripts\run-level.ps1 -Vus 1   # smoke
 Remove-Item Env:RAMP_S, Env:HOLD_S
 .\performance-tests\scripts\run-campaign.ps1                                 # calentamiento + 1,50,200,500,2000
@@ -105,9 +129,9 @@ bash performance-tests/deploy/nodeA-monitor.sh &       # docker stats + conexion
 ```bash
 ulimit -n 65535
 A_IP=<IP_NODO_A> bash performance-tests/scripts/collect-env.sh B
-curl -s http://<IP_NODO_A>:8088/readyz ; curl -sI http://<IP_NODO_A>:3000 | head -1   # smoke: gateway y frontend
+curl -k -s https://<IP_NODO_A>:8088/readyz ; curl -k -sI https://<IP_NODO_A>:3000 | head -1   # smoke: gateway y frontend
 
-export BASE_URL=http://<IP_NODO_A>:8088 LAB_PASSWORD='...' LAB_MFA_CODE='...'
+export BASE_URL=https://<IP_NODO_A>:8088 LAB_PASSWORD='...' LAB_MFA_CODE='...' K6_INSECURE_SKIP_TLS_VERIFY=true
 bash performance-tests/scripts/run-campaign.sh                          # calentamiento + 1,50,200,500,2000
 pip install -r performance-tests/analysis/requirements.txt
 python performance-tests/analysis/analyze.py                            # tabla, knee propuesto y curva

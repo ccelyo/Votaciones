@@ -1,0 +1,33 @@
+{
+  "mode": "level",
+  "cache_mode": "enabled",
+  "target_path": "/api/elections/open",
+  "vus": 200,
+  "ramp_s": 5,
+  "hold_s": 30,
+  "tokens": 14,
+  "base_url_host": "host.docker.internal",
+  "started_at": "2026-12-12T19:15:15.880Z",
+  "sustain": {
+    "requests": 28980,
+    "throughput_rps": 966,
+    "ok_rps": 966,
+    "error_rate": 0,
+    "status": {
+      "0": 0,
+      "429": 0,
+      "2xx": 28980,
+      "4xx": 0,
+      "5xx": 0
+    },
+    "latency_ms": {
+      "avg": 206.02734750986846,
+      "min": 32.251752,
+      "p50": 187.898713,
+      "p90": 333.1138081000001,
+      "p95": 377.98621169999996,
+      "p99": 470.9344883899999,
+      "max": 1095.215946
+    }
+  }
+}

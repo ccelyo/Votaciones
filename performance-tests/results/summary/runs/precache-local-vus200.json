@@ -1,0 +1,32 @@
+{
+  "mode": "level",
+  "target_path": "/api/analytics/summary",
+  "vus": 200,
+  "ramp_s": 5,
+  "hold_s": 30,
+  "tokens": 14,
+  "base_url_host": "localhost",
+  "started_at": "2026-12-12T18:49:17.705Z",
+  "sustain": {
+    "requests": 25879,
+    "throughput_rps": 862.6333333333333,
+    "ok_rps": 862.6333333333333,
+    "error_rate": 0,
+    "status": {
+      "0": 0,
+      "429": 0,
+      "2xx": 25879,
+      "4xx": 0,
+      "5xx": 0
+    },
+    "latency_ms": {
+      "avg": 231.32969643340087,
+      "min": 48.0436,
+      "p50": 216.1811,
+      "p90": 349.16859999999997,
+      "p95": 384.84068999999994,
+      "p99": 487.37961200000007,
+      "max": 1237.6085
+    }
+  }
+}

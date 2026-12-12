@@ -1,4 +1,5 @@
-// Prueba de rendimiento de GET /api/auth/me a través del API Gateway.
+// Prueba de rendimiento de una ruta GET a través del API Gateway.
+// TARGET_PATH permite probar otra ruta de lectura; por defecto, /api/auth/me.
 //
 // Modelo de carga CERRADA y SIN think time: N VUs concurrentes, cada uno lanza
 // la siguiente petición en cuanto recibe la respuesta de la anterior (no hay
@@ -10,7 +11,7 @@
 // (ramp | sustain) y solo `sustain` se reporta.
 //
 // Uso (ver ../README.md):
-//   k6 run -e BASE_URL=http://<IP_A>:8088 -e VUS=200 -e LAB_PASSWORD=... -e LAB_MFA_CODE=... auth_me.js
+//   k6 run -e BASE_URL=http://<IP_A>:8088 -e TARGET_PATH=/api/analytics/summary ... auth_me.js
 
 import http from 'k6/http';
 import exec from 'k6/execution';
@@ -43,7 +44,6 @@ export const options = {
       gracefulStop: '35s', // deja terminar peticiones en vuelo (timeout 30 s)
     },
   },
-  discardResponseBodies: true,
   summaryTrendStats: ['avg', 'min', 'med', 'p(90)', 'p(95)', 'p(99)', 'max'],
   setupTimeout: '300s',
   thresholds: {
@@ -68,7 +68,7 @@ export default function (data) {
   // Identidad del VU: reparto circular entre los tokens (14 usuarios × TOKENS_PER_USER).
   const token = data.tokens[(exec.vu.idInTest - 1) % data.tokens.length];
 
-  const res = http.get(`${cfg.baseUrl}/api/auth/me`, {
+  const res = http.get(`${cfg.baseUrl}${cfg.targetPath}`, {
     headers: { Authorization: `Bearer ${token}` },
     tags: { phase },
     timeout: cfg.timeout,
@@ -96,6 +96,8 @@ export function handleSummary(data) {
 
   const result = {
     mode: cfg.mode,
+    cache_mode: cfg.cacheMode,
+    target_path: cfg.targetPath,
     vus: cfg.vus,
     ramp_s: cfg.rampS,
     hold_s: cfg.holdS,

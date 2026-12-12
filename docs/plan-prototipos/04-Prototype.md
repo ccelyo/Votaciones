@@ -35,7 +35,7 @@ Punto de partida (P3): WAF (nginx + ModSecurity) → Platform/Gateway → 8 serv
 
 1. **Réplicas con nombre propio.** Las réplicas se declaran como `gateway-1..3` e `identity-1..3` con anclas YAML (`x-gateway: &gateway`), no con `deploy.replicas`. El motivo: cada sidecar `*-fw` se ata a un solo contenedor mediante `network_mode: service:X`.
 2. **Certificados.** `security/dev-certs/main.go` (lista `services`, línea 25) debe emitir SAN para el nombre lógico y para cada réplica (`gateway`, `gateway-1`…), y certificados para los componentes nuevos (`lb-*`, `consul`, `redis`, `rabbitmq-1..3`, `postgres-replica`, `interop-adapter`).
-3. **Estado en memoria.** `gateway/src/rateLimit.ts` guarda las ventanas en un `Map` y la caché de sesión vive en `session.ts`. Con 3 réplicas, el límite de tasa pasa a Redis; la caché de sesión puede seguir local, porque el TTL es de 5 s y ya se documentó.
+3. **Estado compartido.** El Gateway mueve los contadores de tasa a Redis y usa Cache-Aside para las lecturas declaradas en `gateway/src/routes.ts`. Redis corre con TLS mutuo en `cache-net`; el consumidor durable de `election.*` y `tally.completed` versiona las claves. La caché de sesión sigue local, porque su TTL es de 5 s y ya se documentó.
 4. **Llaves compartidas.** Todas las réplicas de Identity deben firmar con la misma llave: el volumen `identity-keys` lo genera una sola vez un *init* y las réplicas lo montan en solo lectura.
 5. **Segmentación.** Cada componente nuevo lleva su red interna `10.89.N.0/24` y su regla `FW_ALLOW`. El WAF sigue siendo la única entrada publicada. Consul UI y RabbitMQ UI solo se publican en `127.0.0.1` mediante un *override*.
 

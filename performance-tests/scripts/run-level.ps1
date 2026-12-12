@@ -49,7 +49,9 @@ $sampler = Start-Job -ArgumentList $hostLog -ScriptBlock {
 
 try {
   Write-Host ">>> $name (modo $($env:MODE)) -> $summary"
-  & k6 run --quiet performance-tests/k6/auth_me.js
+  $k6Args = @('run', '--quiet')
+  if ($env:K6_INSECURE_SKIP_TLS_VERIFY -eq 'true') { $k6Args += '--insecure-skip-tls-verify' }
+  & k6 @k6Args performance-tests/k6/auth_me.js
   if ($LASTEXITCODE -ne 0) { throw "k6 terminó con código $LASTEXITCODE" }
 } finally {
   Stop-Job $sampler -ErrorAction SilentlyContinue

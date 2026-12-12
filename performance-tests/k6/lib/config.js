@@ -29,7 +29,9 @@ const defaults =
 
 export const cfg = {
   mode,
+  cacheMode: __ENV.CACHE_MODE || 'unspecified',
   baseUrl: (__ENV.BASE_URL || '').replace(/\/+$/, ''),
+  targetPath: __ENV.TARGET_PATH || '/api/auth/me',
   vus: int('VUS', defaults.vus),
   // Ramp-up y carga sostenida iguales para todos los niveles.
   rampS: int('RAMP_S', defaults.rampS),
@@ -47,3 +49,6 @@ export const cfg = {
 };
 
 if (!cfg.baseUrl) throw new Error('Falta BASE_URL (p. ej. http://<IP_NODO_A>:8088)');
+if (!cfg.targetPath.startsWith('/api/') || /[\r\n#]/.test(cfg.targetPath)) {
+  throw new Error('TARGET_PATH debe ser una ruta local /api/...');
+}

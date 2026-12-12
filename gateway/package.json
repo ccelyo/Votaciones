@@ -19,6 +19,8 @@
     "typescript": "^5.9.3"
   },
   "dependencies": {
+    "amqplib": "^2.4.4",
+    "redis": "^5.12.5",
     "undici": "^6.29.1"
   }
 }
