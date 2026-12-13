@@ -9,6 +9,7 @@ import { randomUUID } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { TLSSocket } from "node:tls";
 
+import { CircuitOpenError, createCircuitBreakers, type UpstreamTrace } from "./circuitBreaker.ts";
 import type { GatewayConfig } from "./config.ts";
 import { createJwksResolver, JwksUnavailableError, JwtError, type Principal, verifyJwt } from "./jwt.ts";
 import { RateLimiter } from "./rateLimit.ts";
@@ -104,6 +105,9 @@ export function createGateway(config: GatewayConfig, deps: GatewayDeps = {}) {
           maxEntries: config.sessionCacheMax,
         })
       : undefined;
+  // Circuit Breaker (Prototipo 4): solo envuelve la llamada al servicio de destino.
+  // La sesión, el JWKS y los avisos entre réplicas conservan su manejo actual.
+  const breakers = config.circuitBreaker.enabled ? createCircuitBreakers(config.circuitBreaker, { now, log }) : undefined;
 
   function clientKey(req: IncomingMessage): string {
     if (config.trustForwardedFor) {
@@ -230,7 +234,7 @@ export function createGateway(config: GatewayConfig, deps: GatewayDeps = {}) {
     params: Record<string, string>,
     search: string,
     requestId: string,
-    trace: { forwarded: boolean },
+    trace: UpstreamTrace,
   ): Promise<number> {
     const auth = await authenticate(req, route, requestId);
     const principal = auth?.principal ?? null;
@@ -243,18 +247,40 @@ export function createGateway(config: GatewayConfig, deps: GatewayDeps = {}) {
     const target = `${base}${buildUpstreamPath(route.upstreamPath, params)}${search}`;
 
     let upstream: Response;
-    // Desde aquí la petición sale hacia el servicio: queda en la línea de acceso del log
-    // (`forwarded: true`), que es la evidencia de si un rechazo llegó o no al destino.
-    trace.forwarded = true;
-    try {
-      upstream = await doFetch(target, {
+    let received: Buffer | undefined;
+    const send = (signal: AbortSignal) =>
+      doFetch(target, {
         method: route.method,
         headers: upstreamHeaders(req, route, principal, requestId),
         body: body ? new Uint8Array(body) : undefined,
         redirect: "manual",
-        signal: AbortSignal.timeout(config.upstreamTimeoutMs),
+        signal,
       });
+    try {
+      if (breakers) {
+        // Marca `forwarded` y `attempts` solo cuando un intento sale de verdad.
+        ({ response: upstream, payload: received } = await breakers.call({
+          service: route.service,
+          method: route.method,
+          writeTimeoutMs: config.upstreamTimeoutMs,
+          send,
+          trace,
+          requestId,
+        }));
+      } else {
+        // Desde aquí la petición sale hacia el servicio: queda en la línea de acceso del log
+        // (`forwarded: true`), que es la evidencia de si un rechazo llegó o no al destino.
+        trace.forwarded = true;
+        trace.attempts = 1;
+        upstream = await send(AbortSignal.timeout(config.upstreamTimeoutMs));
+      }
     } catch (error) {
+      if (error instanceof CircuitOpenError) {
+        // Falla rápida: no se contacta el servicio. Ni su nombre ni el estado interno salen al cliente.
+        throw new HttpError(503, "service_unavailable", "El servicio no está disponible temporalmente. Intenta más tarde.", {
+          "Retry-After": String(error.retryAfterSeconds),
+        });
+      }
       // El nombre del servicio y la causa van solo al log, nunca al cliente.
       log({ level: "warn", requestId, message: "upstream request failed", service: route.service, error: String(error) });
       if (error instanceof Error && error.name === "TimeoutError") {
@@ -263,7 +289,7 @@ export function createGateway(config: GatewayConfig, deps: GatewayDeps = {}) {
       throw new HttpError(502, "upstream_unavailable", "El servicio no está disponible.");
     }
 
-    const payload = Buffer.from(await upstream.arrayBuffer());
+    const payload = received ?? Buffer.from(await upstream.arrayBuffer());
     const status = upstream.status;
 
     // 5xx: el cuerpo puede llevar trazas, hosts o nombres de dependencias internas.
@@ -483,7 +509,7 @@ export function createGateway(config: GatewayConfig, deps: GatewayDeps = {}) {
     const method = (req.method ?? "GET").toUpperCase();
     let route: RouteDefinition | undefined;
     let status = 500;
-    const trace = { forwarded: false };
+    const trace: UpstreamTrace = { forwarded: false };
 
     res.setHeader("X-Content-Type-Options", "nosniff");
     // Correlaciona la respuesta con el log del Gateway, que guarda el detalle que se oculta.
@@ -568,6 +594,9 @@ export function createGateway(config: GatewayConfig, deps: GatewayDeps = {}) {
         // true solo si la petición salió hacia el servicio destino.
         forwarded: trace.forwarded,
         status,
+        // Intentos HTTP reales hacia el servicio y estado del circuito (si el patrón está activo).
+        attempts: trace.attempts ?? 0,
+        circuit: trace.circuit,
         ms: now() - started,
       });
     }
