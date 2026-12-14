@@ -241,7 +241,7 @@ export function createGateway(config: GatewayConfig, deps: GatewayDeps = {}) {
     params: Record<string, string>,
     search: string,
     requestId: string,
-    trace: { forwarded: boolean; cache?: string },
+    trace: UpstreamTrace,
   ): Promise<number> {
     const auth = await authenticate(req, route, requestId);
     const principal = auth?.principal ?? null;
@@ -599,7 +599,7 @@ export function createGateway(config: GatewayConfig, deps: GatewayDeps = {}) {
     const method = (req.method ?? "GET").toUpperCase();
     let route: RouteDefinition | undefined;
     let status = 500;
-    const trace: { forwarded: boolean; cache?: string } = { forwarded: false };
+    const trace: UpstreamTrace = { forwarded: false };
 
     res.setHeader("X-Content-Type-Options", "nosniff");
     // Correlaciona la respuesta con el log del Gateway, que guarda el detalle que se oculta.
