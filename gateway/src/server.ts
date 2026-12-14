@@ -1,7 +1,10 @@
 import { createServer as createHttpServer } from "node:http";
 import { createServer as createHttpsServer } from "node:https";
 
+import type { TLSSocket } from "node:tls";
+
 import { CacheEventConsumer } from "./cache-events.ts";
+import { clientAccess, healthOnlyAllows } from "./clientAccess.ts";
 import { createGateway } from "./app.ts";
 import { loadConfig } from "./config.ts";
 import { RateLimiter } from "./rateLimit.ts";
@@ -35,6 +38,17 @@ async function start(): Promise<void> {
   });
 
   const handler = (req: Parameters<typeof gateway.handle>[0], res: Parameters<typeof gateway.handle>[1]) => {
+    // Consul (health check de Service Discovery) solo puede pedir GET /healthz.
+    const socket = req.socket as TLSSocket;
+    if (
+      typeof socket.getPeerCertificate === "function" &&
+      clientAccess(socket.authorized, socket.getPeerCertificate().subjectaltname) === "health" &&
+      !healthOnlyAllows(req.method, req.url)
+    ) {
+      res.writeHead(404, { "content-type": "application/json" });
+      res.end(JSON.stringify({ error: { code: "not_found", message: "Recurso no encontrado." } }));
+      return;
+    }
     void gateway.handle(req, res);
   };
   const tlsOptions = loadGatewayTlsOptions(config);
@@ -44,11 +58,7 @@ async function start(): Promise<void> {
 
   if (tlsOptions) {
     server.on("secureConnection", (socket) => {
-      const sans: string[] = socket.getPeerCertificate().subjectaltname?.split(", ") ?? [];
-      if (
-        !socket.authorized ||
-        !sans.some((san) => san === "DNS:waf" || san === "DNS:platform" || san === "DNS:gateway")
-      ) {
+      if (clientAccess(socket.authorized, socket.getPeerCertificate().subjectaltname) === null) {
         socket.destroy();
       }
     });

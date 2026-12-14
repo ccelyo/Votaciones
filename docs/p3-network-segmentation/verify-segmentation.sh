@@ -30,6 +30,8 @@ dc()  { docker compose -p "$P" "$@"; }
 REPLICATED="gateway identity"
 reps() { case " $REPLICATED " in *" $1 "*) echo "$1-1 $1-2 $1-3";; *) echo "$1";; esac; }
 cid() { dc ps -q "$1" 2>/dev/null | head -1; }
+# netip <servicio> <red>: IP del servicio en esa red (para sondear por una red concreta).
+netip() { docker inspect --format '{{with index .NetworkSettings.Networks "'"${P}_$2"'"}}{{.IPAddress}}{{end}}' "$(cid "$1")"; }
 ok()  { PASS=$((PASS+1)); printf '  [OK]    %s\n' "$1"; }
 bad() { FAIL=$((FAIL+1)); printf '  [FALLA] %s\n' "$1"; }
 
@@ -82,7 +84,7 @@ tls() {
 
 # --- 0. ACL de entrada por servicio ------------------------------------------
 echo "0. Sidecars de ACL (denegación por defecto) y servicios sin NET_ADMIN"
-for svc in waf platform $(reps gateway) $(reps identity) election ballot tally analytics notification rabbitmq interop-adapter soap-registry; do
+for svc in waf platform $(reps gateway) $(reps identity) election ballot tally analytics notification rabbitmq interop-adapter soap-registry consul lb-gateway lb-identity; do
   rules=$(dc exec -T "$svc-fw" iptables -S INPUT 2>/dev/null)
   if echo "$rules" | grep -q -- '-P INPUT DROP'; then
     ok "$svc-fw: política INPUT DROP, $(echo "$rules" | grep -c -- '--ctstate NEW -j ACCEPT') flujo(s) permitido(s)"
@@ -112,15 +114,16 @@ c=$(curl -s -o /dev/null -m 8 -w '%{http_code}' --cacert "$CA" "https://localhos
 c=$(curl -s -o /dev/null -m 8 -w '%{http_code}' --cacert "$CA" "https://localhost:$WEB/")
 case "$c" in 2??|3??) ok "https://localhost:$WEB/ (WAF -> Platform) HTTP $c";; *) bad "WAF -> Platform HTTP $c";; esac
 c=$(curl -s -o /dev/null -m 15 -w '%{http_code}' --cacert "$CA" "https://localhost:$GW/api/elections/open")
-[ "$c" = 200 ] && ok "GET /api/elections/open (WAF -> Gateway -> Identity -> Postgres) HTTP $c" || bad "/api/elections/open HTTP $c"
+[ "$c" = 200 ] && ok "GET /api/elections/open (WAF -> lb-gateway -> Gateway -> lb-identity -> Identity -> Postgres) HTTP $c" || bad "/api/elections/open HTTP $c"
 
 # --- 2. Flujos permitidos -------------------------------------------------------
 echo "2. Flujos permitidos (tabla de dependencias), con mTLS cuando el servicio lo exige"
 for spec in "gateway-1|gateway|https://identity:8000/health" "gateway-1|gateway|https://ballot:8080/healthz" \
             "gateway-1|gateway|https://tally:8092/healthz" "gateway-1|gateway|https://analytics:8090/healthz" \
-            "gateway-1|gateway|https://notification:3000/healthz" "gateway-2|gateway|https://identity-3:8000/health" \
-            "gateway-3|gateway|https://identity-2:8000/health" "waf|waf|https://gateway:8088/healthz" \
-            "waf|waf|https://gateway-2:8088/healthz" "waf|waf|https://platform:3000/" "platform|platform|https://gateway:8088/healthz" \
+            "gateway-1|gateway|https://notification:3000/healthz" "gateway-2|gateway|https://identity:8000/health" \
+            "gateway-3|gateway|https://identity:8000/health" "waf|waf|https://gateway:8088/healthz" \
+            "waf|waf|https://platform:3000/" "platform|platform|https://gateway:8088/healthz" \
+            "consul|consul|https://gateway-2:8088/healthz" "consul|consul|https://identity-3:8000/health" \
             "tally|tally|https://ballot:8080/healthz" \
             "gateway-1|gateway|https://interop-adapter:8000/health" "interop-adapter|interop-adapter|https://identity:8000/health" \
             "interop-adapter|interop-adapter|https://soap-registry:8443/soap?wsdl"; do
@@ -128,6 +131,16 @@ for spec in "gateway-1|gateway|https://identity:8000/health" "gateway-1|gateway|
   case "$c" in 2??|3??) ok "$src -> $url HTTP $c (mTLS)";; *) bad "$src -> $url HTTP $c";; esac
 done
 for r in $(reps identity); do expect A "$r" "ballot:9091 blind-signature:8100 postgres:5432 postgres-census:5432"; done
+# Prototipo 4, Service Discovery: cada balanceador llega a sus réplicas por su red
+# propia (por IP: el nombre de la réplica también resuelve por discovery-net), y los
+# registradores (en el espacio de red de la réplica) y los LB llegan a Consul.
+expect A lb-gateway "$(for r in $(reps gateway); do printf '%s:8088 ' "$(netip "$r" lb-gw-net)"; done)"
+expect A lb-identity "$(for r in $(reps identity); do printf '%s:8000 ' "$(netip "$r" lbid-identity-net)"; done)"
+expect A lb-gateway "consul:8501"
+expect A lb-identity "consul:8501"
+for r in $(reps gateway) $(reps identity); do expect A "$r" "consul:8501"; done
+# El certificado de Consul solo sirve para el health check del Gateway.
+c=$(tls consul consul "https://gateway-1:8088/api/elections/open"); [ "$c" = 404 ] && ok "consul -> gateway-1 /api/elections/open HTTP 404 (Consul solo puede pedir /healthz)" || bad "consul -> gateway-1 /api/elections/open HTTP $c (esperado 404)"
 # Prototipo 4: las réplicas del Gateway se avisan las invalidaciones por gw-peer-net.
 expect A gateway-1 "gateway-2-peer:8088 gateway-3-peer:8088"
 # Como el Gateway (servername "gateway"): se conecta a gateway-3-peer y se verifica el
@@ -138,14 +151,26 @@ expect A election "postgres-elections:5432 rabbitmq:5672"
 expect A tally "rabbitmq:5672"
 expect A analytics "mongo-results:27017 rabbitmq:5672"
 expect A notification "notifications-mongo:27017 rabbitmq:5672"
+# Prototipo 4, Cache-Aside (D2): el Gateway consume los eventos de invalidación (mq-gateway-net).
+for r in $(reps gateway); do expect A "$r" "rabbitmq:5672"; done
 
 # --- 3. Movimiento lateral desde un servicio comprometido ------------------------
 echo "3. Conexiones no necesarias (servicio comprometido intentando moverse)"
 for r in $(reps gateway); do expect D "$r" "ballot:9091" "riesgo 1 del Lab 5 (gRPC de administración de Ballot)"; done
-expect D gateway-1 "postgres:5432 postgres-census:5432 postgres-elections:5432 mongo:27017 mongo-results:27017 notifications-mongo:27017 rabbitmq:5672 rabbitmq:15672 blind-signature:8100 election:8000 platform:3000 waf:8444"
+expect D gateway-1 "postgres:5432 postgres-census:5432 postgres-elections:5432 mongo:27017 mongo-results:27017 notifications-mongo:27017 rabbitmq:15672 blind-signature:8100 election:8000 platform:3000 waf:8444"
 for r in $(reps identity); do expect D "$r" "ballot:8080" "riesgo 2 del Lab 5"; done
 expect D identity-1 "gateway-2-peer:8088" "la red de avisos entre réplicas es solo del Gateway"
 expect D waf "gateway-1-peer:8088"
+# Prototipo 4, Service Discovery: los clientes ya no ven las réplicas, solo su LB, y
+# discovery-net (que comparten todas las réplicas) solo deja pasar a Consul.
+expect D waf "gateway-1:8088 gateway-2:8088 gateway-3:8088 consul:8501 lb-identity:8000" "el WAF solo llega a lb-gateway"
+expect D platform "gateway-1:8088 consul:8501 lb-identity:8000" "Platform solo llega a lb-gateway"
+for r in $(reps gateway); do expect D "$r" "identity-1:8000 identity-2:8000 identity-3:8000" "las réplicas del Gateway llegan a Identity solo por lb-identity"; done
+expect D gateway-1 "lb-gateway:8088" "una réplica no puede llamar a su propio balanceador"
+expect D identity-1 "gateway-2:8088 identity-2:8000 lb-identity:8000 lb-gateway:8088" "discovery-net solo admite el health check de Consul"
+expect D lb-gateway "identity-1:8000 lb-identity:8000 ballot:8080 postgres:5432 rabbitmq:5672" "un LB comprometido no sale de su servicio"
+expect D lb-identity "gateway-1:8088 lb-gateway:8088 postgres:5432 ballot:9091"
+expect D consul "ballot:8080 postgres:5432 rabbitmq:5672 waf:8444"
 # Prototipo 4, interoperabilidad: el registro externo solo lo ve el Adapter, y el
 # Adapter solo ve a Identity y al registro.
 expect D gateway-1 "soap-registry:8443" "el registro externo solo lo llama el Adapter"
@@ -183,8 +208,8 @@ while read -r t r; do [ "$r" = open ] && bad "atacante -> $t CONECTA" || ok "ata
 # Escaneo de TODAS las IP de los servicios y del WAF. Control positivo: el WAF debe
 # verse abierto en 8443/8444 por su IP de edge-net; cualquier otro puerto, abierto
 # o "closed" (alcanzable), es una falla. Sin --host-timeout: un host saltado no cuenta.
-targets=""; for svc in $(reps gateway) platform $(reps identity) ballot tally analytics notification rabbitmq postgres mongo waf interop-adapter soap-registry; do targets="$targets $(ips "$svc")"; done
-PORTS=3000,5432,5672,8000,8080,8088,8090,8092,8443,8444,9091,15672,27017
+targets=""; for svc in $(reps gateway) platform $(reps identity) ballot tally analytics notification rabbitmq postgres mongo waf interop-adapter soap-registry consul lb-gateway lb-identity; do targets="$targets $(ips "$svc")"; done
+PORTS=3000,5432,5672,8000,8080,8088,8090,8092,8443,8444,8501,9091,15672,27017
 scan=$(attack "nmap -n -sT -Pn -T4 --max-retries 0 --initial-rtt-timeout 300ms --max-rtt-timeout 500ms -p $PORTS $targets")
 nhosts=$(echo $targets | wc -w | tr -d ' '); nports=$(echo "$PORTS" | tr ',' '\n' | wc -l | tr -d ' ')
 reached=$(echo "$scan" | awk '/^Nmap scan report/{h=$NF} / (open|closed) /{print h":"$1}' | sort | tr '\n' ' ')

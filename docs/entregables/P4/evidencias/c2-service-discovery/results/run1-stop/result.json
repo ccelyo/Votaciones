@@ -1,0 +1,111 @@
+{
+  "fault": "stop",
+  "target": "gateway-2",
+  "url": "https://localhost:8088/healthz",
+  "concurrency": 4,
+  "consul_check": "HTTPS GET /healthz cada 2 s, timeout 1 s, critical tras 2 fallos",
+  "times_s": {
+    "fault_to_critical": 3.6,
+    "fault_to_removed_from_upstream": 3.67,
+    "restore_to_passing": 2.7,
+    "restore_to_back_in_upstream": 2.77
+  },
+  "upstream_updates": [
+    {
+      "t_rel_fault_s": 3.51,
+      "line": "upstream-update service=gateway healthy=[gateway-1 gateway-3]"
+    },
+    {
+      "t_rel_fault_s": 21.55,
+      "line": "upstream-update service=gateway healthy=[gateway-1 gateway-2 gateway-3]"
+    }
+  ],
+  "phases": {
+    "1_antes_de_la_falla": {
+      "requests": 489,
+      "status": {
+        "200": 489
+      },
+      "errors": 0,
+      "p50_ms": 12.6,
+      "p95_ms": 18.8,
+      "max_ms": 58.5,
+      "connections_per_replica": {
+        "served": {
+          "gateway-1": 170,
+          "gateway-2": 156,
+          "gateway-3": 166
+        },
+        "failed_attempts_retried": {}
+      }
+    },
+    "2_falla_hasta_salir_del_upstream": {
+      "requests": 152,
+      "status": {
+        "200": 152
+      },
+      "errors": 0,
+      "p50_ms": 10.0,
+      "p95_ms": 20.3,
+      "max_ms": 1017.8,
+      "connections_per_replica": {
+        "served": {
+          "gateway-1": 71,
+          "gateway-2": 9,
+          "gateway-3": 73
+        },
+        "failed_attempts_retried": {
+          "gateway-2": 7
+        }
+      }
+    },
+    "3_sin_la_replica": {
+      "requests": 1090,
+      "status": {
+        "200": 1090
+      },
+      "errors": 0,
+      "p50_ms": 11.1,
+      "p95_ms": 19.4,
+      "max_ms": 63.6,
+      "connections_per_replica": {
+        "served": {
+          "gateway-1": 546,
+          "gateway-3": 556
+        },
+        "failed_attempts_retried": {
+          "gateway-2": 2
+        }
+      }
+    },
+    "4_replica_de_vuelta": {
+      "requests": 491,
+      "status": {
+        "200": 491
+      },
+      "errors": 0,
+      "p50_ms": 11.3,
+      "p95_ms": 19.7,
+      "max_ms": 48.8,
+      "connections_per_replica": {
+        "served": {
+          "gateway-1": 161,
+          "gateway-2": 166,
+          "gateway-3": 168
+        },
+        "failed_attempts_retried": {}
+      }
+    }
+  },
+  "total": {
+    "requests": 2222,
+    "status": {
+      "200": 2222
+    },
+    "errors": 0,
+    "p50_ms": 11.4,
+    "p95_ms": 19.3,
+    "max_ms": 1017.8
+  },
+  "non_200": []
+}
