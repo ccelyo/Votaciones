@@ -1,0 +1,3 @@
+# Claves privadas de las urnas de prueba: nunca se versionan.
+*.urn.pem
+__pycache__/
