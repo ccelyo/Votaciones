@@ -21,6 +21,11 @@ export type SessionCheck = "identity" | "off";
 export interface GatewayConfig {
   port: number;
   upstreams: Partial<Record<ServiceName, string>>;
+  redisUrl?: string;
+  redisCaFile?: string;
+  redisCertFile?: string;
+  redisKeyFile?: string;
+  rabbitmqUrl?: string;
   tlsRequired: boolean;
   tlsCertFile?: string;
   tlsKeyFile?: string;
@@ -36,6 +41,8 @@ export interface GatewayConfig {
   jwtAudience: string;
   allowedOrigins: string[];
   rateLimits: RateLimits;
+  readCacheTtlMs: number;
+  readCacheMaxBytes: number;
   /** Toma la IP del cliente de X-Forwarded-For (cuando hay un proxy de confianza delante). */
   trustForwardedFor: boolean;
   upstreamTimeoutMs: number;
@@ -95,6 +102,23 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): GatewayConfig 
   const upstreamTlsCaFile = env.GATEWAY_UPSTREAM_TLS_CA_FILE?.trim();
   const upstreamTlsCertFile = env.GATEWAY_UPSTREAM_TLS_CERT_FILE?.trim();
   const upstreamTlsKeyFile = env.GATEWAY_UPSTREAM_TLS_KEY_FILE?.trim();
+  const redisUrl = env.GATEWAY_REDIS_URL?.trim();
+  const redisCaFile = env.GATEWAY_REDIS_TLS_CA_FILE?.trim();
+  const redisCertFile = env.GATEWAY_REDIS_TLS_CERT_FILE?.trim();
+  const redisKeyFile = env.GATEWAY_REDIS_TLS_KEY_FILE?.trim();
+  const rabbitmqUrl = env.GATEWAY_RABBITMQ_URL?.trim();
+
+  if (redisUrl) {
+    if (new URL(redisUrl).protocol !== "rediss:") {
+      throw new Error("GATEWAY_REDIS_URL debe usar rediss://");
+    }
+    if (!redisCaFile || !redisCertFile || !redisKeyFile) {
+      throw new Error("GATEWAY_REDIS_URL requiere GATEWAY_REDIS_TLS_CA_FILE, _CERT_FILE y _KEY_FILE");
+    }
+  }
+  if (rabbitmqUrl && !["amqp:", "amqps:"].includes(new URL(rabbitmqUrl).protocol)) {
+    throw new Error("GATEWAY_RABBITMQ_URL debe usar amqp:// o amqps://");
+  }
 
   if (tlsRequired && (!tlsCertFile || !tlsKeyFile || !tlsClientCaFile)) {
     throw new Error("GATEWAY_TLS_REQUIRED needs TLS_CERT_FILE, TLS_KEY_FILE and TLS_CLIENT_CA_FILE");
@@ -143,6 +167,11 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): GatewayConfig 
   return {
     port: integer(env, "GATEWAY_PORT", 8088),
     upstreams,
+    redisUrl,
+    redisCaFile,
+    redisCertFile,
+    redisKeyFile,
+    rabbitmqUrl,
     tlsRequired,
     tlsCertFile,
     tlsKeyFile,
@@ -157,6 +186,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): GatewayConfig 
     jwtIssuer: env.GATEWAY_JWT_ISSUER?.trim() || "votaciones-identity",
     jwtAudience: env.GATEWAY_JWT_AUDIENCE?.trim() || "votaciones",
     allowedOrigins: list(env.GATEWAY_ALLOWED_ORIGINS),
+    readCacheTtlMs: integer(env, "GATEWAY_READ_CACHE_TTL_MS", 30_000),
+    readCacheMaxBytes: integer(env, "GATEWAY_READ_CACHE_MAX_BYTES", 262_144),
     rateLimits: {
       login: integer(env, "GATEWAY_RATE_LIMIT_LOGIN", 20),
       default: integer(env, "GATEWAY_RATE_LIMIT_DEFAULT", 300),

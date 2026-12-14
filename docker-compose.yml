@@ -135,6 +135,10 @@ x-gateway-nets: &gateway-nets
     aliases: [gateway]
   gw-interop-net:        # llama a interop-adapter (Prototipo 4)
     aliases: [gateway]
+  cache-net:             # cliente TLS de Redis
+    aliases: [gateway]
+  mq-gateway-net:        # consumidor de eventos de invalidación
+    aliases: [gateway]
 
 x-gateway: &gateway
   build: ./gateway
@@ -153,6 +157,10 @@ x-gateway: &gateway
       condition: service_started
     tally:
       condition: service_healthy
+    redis:
+      condition: service_healthy
+    rabbitmq:
+      condition: service_healthy
   environment:
     # Auth y Election aún viven dentro de identity: cuando se separen, solo
     # cambian estas URLs.
@@ -164,6 +172,13 @@ x-gateway: &gateway
     GATEWAY_NOTIFICATIONS_URL: https://notification:3000
     GATEWAY_TALLY_URL: https://tally:8092
     GATEWAY_INTEROP_URL: https://interop-adapter:8000
+    GATEWAY_REDIS_URL: rediss://redis:6379
+    GATEWAY_REDIS_TLS_CA_FILE: /run/ca/ca.crt
+    GATEWAY_REDIS_TLS_CERT_FILE: /run/certs/tls.crt
+    GATEWAY_REDIS_TLS_KEY_FILE: /run/certs/tls.key
+    GATEWAY_RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672/%2f
+    GATEWAY_READ_CACHE_TTL_MS: ${GATEWAY_READ_CACHE_TTL_MS:-30000}
+    GATEWAY_READ_CACHE_MAX_BYTES: ${GATEWAY_READ_CACHE_MAX_BYTES:-262144}
     GATEWAY_TLS_REQUIRED: "true"
     GATEWAY_TLS_CERT_FILE: /run/certs/tls.crt
     GATEWAY_TLS_KEY_FILE: /run/certs/tls.key
@@ -704,6 +719,7 @@ services:
       - mq-tally-net
       - mq-analytics-net
       - mq-notification-net
+      - mq-gateway-net
     healthcheck:
       test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
       interval: 5s
@@ -723,6 +739,63 @@ services:
         tcp:5672:10.89.62.0/24
         tcp:5672:10.89.63.0/24
         tcp:5672:10.89.64.0/24
+        tcp:5672:10.89.65.0/24
+
+  # Cache-aside y contadores de tasa compartidos por las réplicas del Gateway.
+  # Solo acepta TLS mutuo y vive en una red interna dedicada.
+  redis:
+    image: redis:7.4-alpine
+    depends_on:
+      dev-certificates:
+        condition: service_completed_successfully
+    command:
+      - redis-server
+      - --port
+      - "0"
+      - --tls-port
+      - "6379"
+      - --tls-cert-file
+      - /run/certs/tls.crt
+      - --tls-key-file
+      - /run/certs/tls.key
+      - --tls-ca-cert-file
+      - /run/ca/ca.crt
+      - --tls-auth-clients
+      - "yes"
+      - --appendonly
+      - "yes"
+    volumes:
+      - redis-data:/data
+      - ./.dev-certs/redis:/run/certs:ro
+      - ./.dev-certs/ca-public:/run/ca:ro
+    networks: [cache-net]
+    healthcheck:
+      test:
+        - CMD
+        - redis-cli
+        - --tls
+        - --cacert
+        - /run/ca/ca.crt
+        - --cert
+        - /run/certs/tls.crt
+        - --key
+        - /run/certs/tls.key
+        - -h
+        - localhost
+        - -p
+        - "6379"
+        - ping
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  redis-fw:
+    <<: *netfw
+    network_mode: service:redis
+    depends_on: [redis]
+    environment:
+      FW_NAME: redis
+      FW_ALLOW: tcp:6379:10.89.74.0/24
 
   # Servicio de escrutinio: lee las papeletas cifradas de Ballot, las descifra,
   # las cuenta y publica tally.completed. No tiene base de datos propia.
@@ -908,6 +981,7 @@ networks:
   mq-tally-net:        { internal: true, ipam: { config: [{ subnet: 10.89.62.0/24 }] } }
   mq-analytics-net:    { internal: true, ipam: { config: [{ subnet: 10.89.63.0/24 }] } }
   mq-notification-net: { internal: true, ipam: { config: [{ subnet: 10.89.64.0/24 }] } }
+  mq-gateway-net:      { internal: true, ipam: { config: [{ subnet: 10.89.65.0/24 }] } }
 
   # --- Prototipo 4: redes de los componentes nuevos (10.89.70-79) ---------------
   # gw-peer-net (10.89.79) ya está en uso: aviso de invalidación entre réplicas del Gateway.
@@ -939,7 +1013,7 @@ networks:
   lb-gw-net:         { internal: true, ipam: { config: [{ subnet: 10.89.71.0/24 }] } }  # lb-gateway -> gateway-N
   gw-lbid-net:       { internal: true, ipam: { config: [{ subnet: 10.89.72.0/24 }] } }  # gateway-N -> lb-identity
   lbid-identity-net: { internal: true, ipam: { config: [{ subnet: 10.89.73.0/24 }] } }  # lb-identity -> identity-N
-  cache-net:         { internal: true, ipam: { config: [{ subnet: 10.89.74.0/24 }] } }  # gateway-N, election -> redis
+  cache-net:         { internal: true, ipam: { config: [{ subnet: 10.89.74.0/24 }] } }  # gateway-N -> redis (mTLS)
   discovery-net:     { internal: true, ipam: { config: [{ subnet: 10.89.75.0/24 }] } }  # servicios <-> consul
   mq-cluster-net:    { internal: true, ipam: { config: [{ subnet: 10.89.76.0/24 }] } }  # rabbitmq-1..3 entre sí
   pg-repl-net:       { internal: true, ipam: { config: [{ subnet: 10.89.77.0/24 }] } }  # postgres -> postgres-replica
@@ -957,3 +1031,4 @@ volumes:
   election-keys:
   results-data:
   notifications-data:
+  redis-data:

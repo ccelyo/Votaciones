@@ -166,6 +166,12 @@ importers:
 
   .:
     dependencies:
+      amqplib:
+        specifier: ^2.4.4
+        version: 2.4.4
+      redis:
+        specifier: ^5.12.5
+        version: 5.12.5
       undici:
         specifier: ^6.29.1
         version: 6.29.1
@@ -179,8 +185,56 @@ importers:
 
 packages:
 
+  '@redis/bloom@5.12.5':
+    resolution: {integrity: sha512-+bPDFP7n495pPF0F4sNAZBXFJcvZ8oY3IhlDG2wMBbwgHV22sZa5rspQ0NNq4TcxCYETBvzZePMM3Gnqx2605g==}
+    engines: {node: '>= 18.19.0'}
+    peerDependencies:
+      '@redis/client': ^5.12.5
+
+  '@redis/client@5.12.5':
+    resolution: {integrity: sha512-7qaWn1/N8bvc1fnQE2UkiJ1h3FKTr9FX8XNec7xKCa8eCNdl5tQDv3vPBZulFmqeUCkswWLCf7y0We99iCTC8w==}
+    engines: {node: '>= 18.19.0'}
+    peerDependencies:
+      '@node-rs/xxhash': ^1.1.0
+      '@opentelemetry/api': '>=1 <2'
+    peerDependenciesMeta:
+      '@node-rs/xxhash':
+        optional: true
+      '@opentelemetry/api':
+        optional: true
+
+  '@redis/json@5.12.5':
+    resolution: {integrity: sha512-H0vmDsubtYun1VdcKIuKgfyzij6dF4X72l9/bllShUJo2VndUFz4ocQ8AVG4tfioqiNzV0Ox1InGVcSXTWmdMA==}
+    engines: {node: '>= 18.19.0'}
+    peerDependencies:
+      '@redis/client': ^5.12.5
+
+  '@redis/search@5.12.5':
+    resolution: {integrity: sha512-Fi1RnXNNF9RtEJr08M+qCTIU+G3ZJ1XAJL3we4MnDkArBBHjvQ8e94/HUmRjFMxFPKqCozRVNHwe6A7HeXWUqQ==}
+    engines: {node: '>= 18.19.0'}
+    peerDependencies:
+      '@redis/client': ^5.12.5
+
+  '@redis/time-series@5.12.5':
+    resolution: {integrity: sha512-0XoP5jbzYJ8eIIcCl4oiqQ5aYt8Z+5LZiRy2IP0stDa1vQdixMZ2SRihahBTRdTLU9e77UOkvPaih+7Rn0dtXA==}
+    engines: {node: '>= 18.19.0'}
+    peerDependencies:
+      '@redis/client': ^5.12.5
+
   '@types/node@22.20.5':
     resolution: {integrity: sha512-U2+DNr+wSjpsTS/wZGYHq7GcwfuSmKiKvoPvK22zwTlRhU91yOniN4qRR5KhIjvif7ysw/dz/hKmfDH0Ris4aA==}
+
+  amqplib@2.4.4:
+    resolution: {integrity: sha512-IY11nvnVG1rGFqWt6Wb6HST5DjEF0lkstjqonhyfVFn4ASsQwcAqPUdgP0lpCxHRYU8w+BaVz8ZCqkxrhrnI4Q==}
+    engines: {node: '>=18'}
+
+  cluster-key-slot@1.1.2:
+    resolution: {integrity: sha512-RMr0FhtfXemyinomL4hrWcYJxmX6deFdCxpJzhDttxgO1+bcCnkk+9drydLVDmAMG7NE6aN/fl4F7ucU/90gAA==}
+    engines: {node: '>=0.10.0'}
+
+  redis@5.12.5:
+    resolution: {integrity: sha512-BtYbIVL3l4ebqvc3yRHAw6tfrO2pUk1E++L3TS+ntSeRfmb5sqDHMXc0oUBV4BMfNuwYn1AKUSIfj7W6Djf2rg==}
+    engines: {node: '>= 18.19.0'}
 
   typescript@5.9.3:
     resolution: {integrity: sha512-jl1vZzPDinLr9eUt3J/t7V6FgNEw9QjvBPdysz9KfQDD41fQrC2Y4vKQdiaUpFT4bXlb1RHhLpp8wtm6M5TgSw==}
@@ -196,9 +250,44 @@ packages:
 
 snapshots:
 
+  '@redis/bloom@5.12.5(@redis/client@5.12.5)':
+    dependencies:
+      '@redis/client': 5.12.5
+
+  '@redis/client@5.12.5':
+    dependencies:
+      cluster-key-slot: 1.1.2
+
+  '@redis/json@5.12.5(@redis/client@5.12.5)':
+    dependencies:
+      '@redis/client': 5.12.5
+
+  '@redis/search@5.12.5(@redis/client@5.12.5)':
+    dependencies:
+      '@redis/client': 5.12.5
+
+  '@redis/time-series@5.12.5(@redis/client@5.12.5)':
+    dependencies:
+      '@redis/client': 5.12.5
+
   '@types/node@22.20.5':
     dependencies:
       undici-types: 6.21.0
+
+  amqplib@2.4.4: {}
+
+  cluster-key-slot@1.1.2: {}
+
+  redis@5.12.5:
+    dependencies:
+      '@redis/bloom': 5.12.5(@redis/client@5.12.5)
+      '@redis/client': 5.12.5
+      '@redis/json': 5.12.5(@redis/client@5.12.5)
+      '@redis/search': 5.12.5(@redis/client@5.12.5)
+      '@redis/time-series': 5.12.5(@redis/client@5.12.5)
+    transitivePeerDependencies:
+      - '@node-rs/xxhash'
+      - '@opentelemetry/api'
 
   typescript@5.9.3: {}
 

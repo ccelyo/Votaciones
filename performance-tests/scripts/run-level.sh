@@ -47,4 +47,8 @@ echo ">>> ${NAME} (modo ${MODE}) -> ${SUMMARY}"
 # k6 expone el entorno del proceso como __ENV; las variables vacías usan el valor por defecto.
 export MODE BASE_URL LAB_PASSWORD LAB_MFA_CODE
 export SUMMARY_FILE="$SUMMARY"
-k6 run --quiet performance-tests/k6/auth_me.js
+K6_ARGS=(run --quiet)
+if [ "${K6_INSECURE_SKIP_TLS_VERIFY:-false}" = true ]; then
+  K6_ARGS+=(--insecure-skip-tls-verify)
+fi
+k6 "${K6_ARGS[@]}" performance-tests/k6/auth_me.js

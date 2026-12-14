@@ -108,6 +108,15 @@
       "auto_delete": false,
       "internal": false,
       "arguments": {}
+    },
+    {
+      "name": "gateway.cache-invalidation.dlx",
+      "vhost": "/",
+      "type": "fanout",
+      "durable": true,
+      "auto_delete": false,
+      "internal": false,
+      "arguments": {}
     }
   ],
   "queues": [
@@ -186,6 +195,22 @@
     },
     {
       "name": "notifications.tally.dlq",
+      "vhost": "/",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {}
+    },
+    {
+      "name": "gateway.cache-invalidation",
+      "vhost": "/",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {
+        "x-dead-letter-exchange": "gateway.cache-invalidation.dlx"
+      }
+    },
+    {
+      "name": "gateway.cache-invalidation.dlq",
       "vhost": "/",
       "durable": true,
       "auto_delete": false,
@@ -325,6 +350,30 @@
       "source": "notifications.tally.dlx",
       "vhost": "/",
       "destination": "notifications.tally.dlq",
+      "destination_type": "queue",
+      "routing_key": "",
+      "arguments": {}
+    },
+    {
+      "source": "election.events",
+      "vhost": "/",
+      "destination": "gateway.cache-invalidation",
+      "destination_type": "queue",
+      "routing_key": "election.*",
+      "arguments": {}
+    },
+    {
+      "source": "tally.events",
+      "vhost": "/",
+      "destination": "gateway.cache-invalidation",
+      "destination_type": "queue",
+      "routing_key": "tally.completed",
+      "arguments": {}
+    },
+    {
+      "source": "gateway.cache-invalidation.dlx",
+      "vhost": "/",
+      "destination": "gateway.cache-invalidation.dlq",
       "destination_type": "queue",
       "routing_key": "",
       "arguments": {}

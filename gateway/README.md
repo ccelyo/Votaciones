@@ -26,10 +26,13 @@ Sin Docker (modo local de desarrollo; no publiques estos listeners HTTP):
 
 ```bash
 pnpm install
-GATEWAY_IDENTITY_URL=http://localhost:8000 pnpm start
 pnpm test        # pruebas (node:test)
 pnpm typecheck   # tsc --noEmit
 ```
+
+`pnpm start` requiere Redis con TLS mutuo y RabbitMQ disponibles; configura
+`GATEWAY_REDIS_URL`, `GATEWAY_REDIS_TLS_CA_FILE`, `GATEWAY_REDIS_TLS_CERT_FILE`,
+`GATEWAY_REDIS_TLS_KEY_FILE` y `GATEWAY_RABBITMQ_URL`, además de los upstreams.
 
 ## Catálogo de endpoints (CR-01)
 
@@ -144,7 +147,27 @@ de identidad.
   Responde `429` con `Retry-After`. La cuota es por IP de origen; detrás del Servidor SSR
   todas las peticiones de la web comparten la IP del contenedor, salvo que un proxy de
   borde envíe `X-Forwarded-For` (`GATEWAY_TRUST_FORWARDED_FOR=true`). Las papeletas nunca
-  llevan la IP del votante, así que su cuota es compartida y más alta.
+  llevan la IP del votante, así que su cuota es compartida y más alta. Los contadores son
+  atómicos y compartidos por todas las réplicas mediante Redis; si Redis no permite
+  aplicar el límite, el Gateway responde `503 rate_limit_unavailable`.
+- **Cache-aside de lecturas**: solo se cachean respuestas JSON `200` de
+  `/api/elections/open`, parámetros de Election/Ballot y resultados publicados de
+  Ballot/Tally/Analytics. No se cachean lecturas en tiempo real (resumen, participación,
+  turnout ni estado), pues dependen de eventos de votos o censo que no forman parte de
+  esta invalidación. Se respetan `private`, `no-store` y `no-cache`, y el tamaño máximo.
+  Las rutas protegidas se autentican antes de consultar Redis y la clave incluye usuario
+  y roles; también incluye consulta, parámetros, idioma y versiones de invalidación.
+  Un fallo de lectura/escritura de caché reenvía al servicio; si RabbitMQ pierde conexión,
+  las lecturas cacheables omiten tanto la lectura como la escritura de caché hasta que se
+  restaure el consumidor.
+- Las respuestas de elecciones se invalidan con `election.*`; los resultados, con
+  `tally.completed`. El consumidor confirma el evento después de incrementar la versión
+  Redis, reencola ante fallos transitorios y manda mensajes inválidos a la DLQ. Al conectar
+  o reconectar, avanza primero la versión global antes de habilitar los hits de caché.
+  Redis usa
+  un contenedor separado en `cache-net`, sin puerto publicado, TLS mutuo y certificado
+  validado por la CA de desarrollo. RabbitMQ usa una red de cliente separada para el
+  Gateway. La pérdida del consumidor de invalidación hace que `/readyz` se degrade.
 - Tiempo máximo por servicio (`504`), servicio caído (`502`), cuerpo máximo de 1 MiB
   (`413`), método no permitido (`405` con `Allow`). Las cookies que fije un servicio no
   se reenvían.
@@ -223,6 +246,12 @@ pasar una petición que esos controles rechazarían (responde `401`/`403` como s
 | `GATEWAY_JWT_ISSUER` · `_AUDIENCE` | `votaciones-identity` · `votaciones` | `iss` y `aud` exigidos |
 | `GATEWAY_ALLOWED_ORIGINS` | — | Orígenes CORS, separados por coma |
 | `GATEWAY_RATE_LIMIT_LOGIN` · `_DEFAULT` · `_BALLOT` | `20` · `300` · `600` | Peticiones por minuto (`0` desactiva) |
+| `GATEWAY_REDIS_URL` | — | URL `rediss://` obligatoria en el proceso Gateway |
+| `GATEWAY_REDIS_TLS_CA_FILE` | — | CA que valida el certificado TLS de Redis |
+| `GATEWAY_REDIS_TLS_CERT_FILE` · `_KEY_FILE` | — | Certificado/clave cliente para mTLS con Redis |
+| `GATEWAY_RABBITMQ_URL` | — | URL AMQP del consumidor de eventos de invalidación |
+| `GATEWAY_READ_CACHE_TTL_MS` | `30000` | TTL de respaldo de lecturas cacheables |
+| `GATEWAY_READ_CACHE_MAX_BYTES` | `262144` | Tamaño máximo del cuerpo JSON cacheado |
 | `GATEWAY_TRUST_FORWARDED_FOR` | `false` | Usar `X-Forwarded-For` como IP del cliente |
 | `GATEWAY_UPSTREAM_TIMEOUT_MS` | `10000` | Tiempo máximo por petición al servicio |
 | `GATEWAY_MAX_BODY_BYTES` | `1048576` | Tamaño máximo del cuerpo |
@@ -253,7 +282,9 @@ Compose activa los dos modos TLS y publica el Gateway únicamente detrás del WA
 | `src/jwt.ts` | Validación RS256 y caché del JWKS |
 | `src/circuitBreaker.ts` | Circuit Breaker por servicio, timeout por intento y reintentos de GET |
 | `src/session.ts` | Comprobación de la sesión en identity y su caché |
-| `src/rateLimit.ts` | Ventana fija por cliente y cuota |
+| `src/rateLimit.ts` | Ventana fija por cliente y cuota compartida |
+| `src/cache.ts` · `src/redis-store.ts` | Claves cache-aside y almacenamiento Redis/TLS |
+| `src/cache-events.ts` | Consumidor de invalidaciones y DLQ |
 | `src/config.ts` | Variables de entorno |
 | `src/app.ts` | CORS, autenticación, reenvío, saneamiento de respuestas y errores |
 | `src/server.ts` | Servidor HTTPS/mTLS en Compose |
