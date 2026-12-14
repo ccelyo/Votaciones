@@ -1,0 +1,68 @@
+{
+  "label": "off-70s",
+  "path": "/api/analytics/summary",
+  "started_at_utc": "2026-12-14T00:10:43Z",
+  "started_epoch": 1797207043.123,
+  "requests": 60,
+  "concurrency": 6,
+  "client_timeout_s": 120.0,
+  "elapsed_s": 164.7,
+  "throughput_rps": 0.36,
+  "client_errors": 0,
+  "result": {
+    "count": 60,
+    "status": {
+      "502": 54,
+      "504": 6
+    },
+    "p50_ms": 10517.8,
+    "p95_ms": 70103.2,
+    "max_ms": 70130.7,
+    "by_status": {
+      "502": {
+        "count": 54,
+        "p50_ms": 10512.0,
+        "p95_ms": 10570.5
+      },
+      "504": {
+        "count": 6,
+        "p50_ms": 70103.2,
+        "p95_ms": 70130.7
+      }
+    }
+  },
+  "control": {
+    "/api/elections/open": {
+      "count": 151,
+      "status": {
+        "200": 151
+      },
+      "p50_ms": 40.3,
+      "p95_ms": 67.1,
+      "max_ms": 144.6,
+      "by_status": {
+        "200": {
+          "count": 151,
+          "p50_ms": 40.3,
+          "p95_ms": 67.1
+        }
+      }
+    },
+    "/api/auth/me": {
+      "count": 151,
+      "status": {
+        "200": 151
+      },
+      "p50_ms": 45.9,
+      "p95_ms": 79.2,
+      "max_ms": 116.0,
+      "by_status": {
+        "200": {
+          "count": 151,
+          "p50_ms": 45.9,
+          "p95_ms": 79.2
+        }
+      }
+    }
+  }
+}

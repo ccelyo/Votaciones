@@ -1,0 +1,100 @@
+{
+  "label": "off-70s",
+  "load_started_epoch": 1797207043.123,
+  "unpause_epoch": 1797207208.701,
+  "load": {
+    "matched_in_logs": 60,
+    "missing_in_logs": 0,
+    "http_attempts_to_service": 60,
+    "forwarded_requests": 60,
+    "circuit_rejections": {
+      "count": 0,
+      "status_503": 0,
+      "attempts_0": 0,
+      "forwarded_false": 0
+    },
+    "per_replica": {
+      "gateway-1": {
+        "requests": 16,
+        "attempts": 16,
+        "status": {
+          "504": 2,
+          "502": 14
+        },
+        "circuit": {
+          "None": 16
+        }
+      },
+      "gateway-2": {
+        "requests": 26,
+        "attempts": 26,
+        "status": {
+          "504": 3,
+          "502": 23
+        },
+        "circuit": {
+          "None": 26
+        }
+      },
+      "gateway-3": {
+        "requests": 18,
+        "attempts": 18,
+        "status": {
+          "504": 1,
+          "502": 17
+        },
+        "circuit": {
+          "None": 18
+        }
+      }
+    }
+  },
+  "recovery": {
+    "matched_in_logs": 120,
+    "missing_in_logs": 0,
+    "http_attempts_to_service": 120,
+    "forwarded_requests": 120,
+    "circuit_rejections": {
+      "count": 0,
+      "status_503": 0,
+      "attempts_0": 0,
+      "forwarded_false": 0
+    },
+    "per_replica": {
+      "gateway-1": {
+        "requests": 37,
+        "attempts": 37,
+        "status": {
+          "200": 37
+        },
+        "circuit": {
+          "None": 37
+        }
+      },
+      "gateway-2": {
+        "requests": 38,
+        "attempts": 38,
+        "status": {
+          "200": 38
+        },
+        "circuit": {
+          "None": 38
+        }
+      },
+      "gateway-3": {
+        "requests": 45,
+        "attempts": 45,
+        "status": {
+          "200": 45
+        },
+        "circuit": {
+          "None": 45
+        }
+      }
+    }
+  },
+  "retries_logged": 0,
+  "transitions": [],
+  "time_to_open_s_by_replica": {},
+  "time_to_close_after_unpause_s_by_replica": {}
+}

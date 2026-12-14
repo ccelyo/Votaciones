@@ -1,0 +1,52 @@
+{
+  "label": "off-3s-sano",
+  "load": {
+    "matched_in_logs": 30,
+    "missing_in_logs": 0,
+    "http_attempts_to_service": 30,
+    "forwarded_requests": 30,
+    "circuit_rejections": {
+      "count": 0,
+      "status_503": 0,
+      "attempts_0": 0,
+      "forwarded_false": 0
+    },
+    "per_replica": {
+      "gateway-1": {
+        "requests": 13,
+        "attempts": 13,
+        "status": {
+          "200": 13
+        },
+        "circuit": {
+          "None": 13
+        }
+      },
+      "gateway-2": {
+        "requests": 9,
+        "attempts": 9,
+        "status": {
+          "200": 9
+        },
+        "circuit": {
+          "None": 9
+        }
+      },
+      "gateway-3": {
+        "requests": 8,
+        "attempts": 8,
+        "status": {
+          "200": 8
+        },
+        "circuit": {
+          "None": 8
+        }
+      }
+    }
+  },
+  "recovery": null,
+  "retries_logged": 0,
+  "transitions": [],
+  "time_to_open_s_by_replica": {},
+  "time_to_close_after_unpause_s_by_replica": {}
+}

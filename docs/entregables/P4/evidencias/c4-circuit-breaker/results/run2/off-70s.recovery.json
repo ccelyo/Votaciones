@@ -1,0 +1,23 @@
+{
+  "label": "off-70s",
+  "unpause_epoch": 1797207208.701,
+  "started_epoch": 1797207209.303,
+  "started_at_utc": "2026-12-14T00:13:29Z",
+  "poll_started_after_unpause_s": 0.602,
+  "probes": 120,
+  "status": {
+    "200": 120
+  },
+  "first_200_after_unpause_s": 0.602,
+  "first_probe_was_200": true,
+  "stable_200_after_unpause_s": 0.602,
+  "timeline_until_stable": [
+    {
+      "t_s": 0.602,
+      "status": 200,
+      "ms": 108.0,
+      "request_id": "bd625290-96d7-46f4-8350-67ff7cb777f3",
+      "client_error": ""
+    }
+  ]
+}

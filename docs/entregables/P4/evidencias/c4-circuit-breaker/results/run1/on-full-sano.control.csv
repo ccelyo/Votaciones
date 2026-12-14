@@ -1,0 +1,3 @@
+path,start_s,status,ms,request_id,client_error
+/api/elections/open,0.002,200,146.4,71406896-c927-474a-be98-e53fb2c9cafe,
+/api/auth/me,0.149,200,219.3,6dc3e2ee-0c3a-480d-b652-49a745824b95,

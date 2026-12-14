@@ -1,0 +1,97 @@
+{
+  "label": "off-3s",
+  "load_started_epoch": 1797207428.887,
+  "unpause_epoch": 1797207460.36,
+  "load": {
+    "matched_in_logs": 60,
+    "missing_in_logs": 0,
+    "http_attempts_to_service": 60,
+    "forwarded_requests": 60,
+    "circuit_rejections": {
+      "count": 0,
+      "status_503": 0,
+      "attempts_0": 0,
+      "forwarded_false": 0
+    },
+    "per_replica": {
+      "gateway-1": {
+        "requests": 19,
+        "attempts": 19,
+        "status": {
+          "504": 19
+        },
+        "circuit": {
+          "None": 19
+        }
+      },
+      "gateway-2": {
+        "requests": 19,
+        "attempts": 19,
+        "status": {
+          "504": 19
+        },
+        "circuit": {
+          "None": 19
+        }
+      },
+      "gateway-3": {
+        "requests": 22,
+        "attempts": 22,
+        "status": {
+          "504": 22
+        },
+        "circuit": {
+          "None": 22
+        }
+      }
+    }
+  },
+  "recovery": {
+    "matched_in_logs": 120,
+    "missing_in_logs": 0,
+    "http_attempts_to_service": 120,
+    "forwarded_requests": 120,
+    "circuit_rejections": {
+      "count": 0,
+      "status_503": 0,
+      "attempts_0": 0,
+      "forwarded_false": 0
+    },
+    "per_replica": {
+      "gateway-1": {
+        "requests": 39,
+        "attempts": 39,
+        "status": {
+          "200": 39
+        },
+        "circuit": {
+          "None": 39
+        }
+      },
+      "gateway-2": {
+        "requests": 42,
+        "attempts": 42,
+        "status": {
+          "200": 42
+        },
+        "circuit": {
+          "None": 42
+        }
+      },
+      "gateway-3": {
+        "requests": 39,
+        "attempts": 39,
+        "status": {
+          "200": 39
+        },
+        "circuit": {
+          "None": 39
+        }
+      }
+    }
+  },
+  "retries_logged": 0,
+  "transitions": [],
+  "time_to_open_s_by_replica": {},
+  "time_to_close_after_unpause_s_by_replica": {}
+}
