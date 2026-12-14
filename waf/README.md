@@ -61,5 +61,6 @@ Gateway (`docs/lab6-performance/docker-compose.perf.yml`); el WAF no bloquea a k
 ## Segmentación de red
 
 El WAF está solo en `edge-net` (la única red de borde que publica puertos) y en dos redes
-internas propias: `waf-web-net` con `platform` y `waf-api-net` con `gateway`. No alcanza
+internas propias: `waf-web-net` con `platform` y `waf-lb-net` con `lb-gateway` (el balanceador
+que reparte entre `gateway-1..3`; ver `lb/README.md`). No alcanza
 ningún otro servicio ni base de datos. Ver `docs/lab5-network-segmentation/README.md`.

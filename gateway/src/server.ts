@@ -58,6 +58,8 @@ async function start(): Promise<void> {
 
   if (tlsOptions) {
     server.on("secureConnection", (socket) => {
+      // El balanceador de capa 4 no abre el TLS: la réplica sigue viendo el certificado
+      // del cliente (WAF, Platform, otra réplica o Consul). Ver clientAccess.ts.
       if (clientAccess(socket.authorized, socket.getPeerCertificate().subjectaltname) === null) {
         socket.destroy();
       }

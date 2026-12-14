@@ -31,7 +31,16 @@ const status0 = new Counter('status_0'); // timeout o error de red
 const SUSTAIN = '{phase:sustain}';
 const observe = (metric, expr) => ({ [`${metric}${SUSTAIN}`]: [expr] });
 
+// mTLS opcional: para medir lb-gateway sin el WAF (CLIENT_CERT_FILE/CLIENT_KEY_FILE
+// con un certificado que el balanceador acepte, p. ej. el de `waf`). open() solo
+// puede llamarse en el contexto de inicio, por eso va aquí.
+const tlsAuth =
+  cfg.clientCertFile && cfg.clientKeyFile
+    ? [{ cert: open(cfg.clientCertFile), key: open(cfg.clientKeyFile) }]
+    : undefined;
+
 export const options = {
+  ...(tlsAuth ? { tlsAuth } : {}),
   scenarios: {
     load: {
       executor: 'ramping-vus',
@@ -97,6 +106,10 @@ export function handleSummary(data) {
   const result = {
     mode: cfg.mode,
     cache_mode: cfg.cacheMode,
+    replicas_gateway: cfg.replicasGateway,
+    replicas_identity: cfg.replicasIdentity,
+    entry: cfg.entry,
+    generator_colocated: cfg.generatorColocated,
     target_path: cfg.targetPath,
     vus: cfg.vus,
     ramp_s: cfg.rampS,

@@ -5,7 +5,7 @@
 # OWASP CRS (modsecurity on viene de conf.d/modsecurity.conf, a nivel http):
 #
 #   :${PORT}          → Web SSR (platform:3000)    navegador
-#   :${GATEWAY_PORT}  → API Gateway (gateway:8088) app móvil, CLI y navegador
+#   :${GATEWAY_PORT}  → API Gateway (lb-gateway:8088 → gateway-1..3) app móvil, CLI y navegador
 #
 # Ni platform ni gateway publican puertos en el host: todo el tráfico externo pasa
 # por aquí. La imagen procesa este archivo con envsubst al arrancar.

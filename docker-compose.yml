@@ -193,6 +193,7 @@ x-gateway: &gateway
   environment:
     # Auth y Election aún viven dentro de identity: cuando se separen, solo
     # cambian estas URLs.
+    # El alias `identity` es lb-identity: el TLS llega intacto a la réplica (capa 4).
     GATEWAY_AUTH_URL: https://identity:8000
     GATEWAY_ELECTION_URL: https://identity:8000
     GATEWAY_IDENTITY_URL: https://identity:8000
@@ -226,7 +227,7 @@ x-gateway: &gateway
     GATEWAY_JWT_AUDIENCE: votaciones
     # Escenario 2 (Reverse Proxy, mediación completa): antes de reenviar una
     # petición autenticada, el Gateway comprueba la sesión en identity
-    # (GET /auth/me, por gw-identity-net con mTLS). Un logout o una desactivación
+    # (GET /auth/me, por lb-identity, alias `identity`, con mTLS de extremo a extremo). Un logout o una desactivación
     # tienen efecto en <= TTL de la caché (5 s) sin contactar el servicio destino.
     GATEWAY_SESSION_CHECK: identity
     GATEWAY_SESSION_CACHE_TTL_MS: ${GATEWAY_SESSION_CACHE_TTL_MS:-5000}
@@ -908,7 +909,7 @@ services:
       - waf-lb-net       # -> lb-gateway (alias `gateway`)
 
   # Solo se entra al WAF por los puertos publicados: cualquier cliente, pero solo
-  # por su dirección en edge-net. Platform y Gateway comparten red con él, pero
+  # por su dirección en edge-net. Platform y lb-gateway comparten red con él, pero
   # no lo llaman.
   waf-fw:
     <<: *netfw
@@ -1239,10 +1240,10 @@ networks:
   #   postgres-replica  ninguno de clientes; postgres: tcp:5432:10.89.77.0/24 (réplica)
   #   interop-adapter   (en uso) tcp:8000:10.89.35.0/24 desde el Gateway; identity-N
   #                     + tcp:8000:10.89.78.0/24; soap-registry tcp:8443:10.89.80.0/24
-  waf-lb-net:        { internal: true, ipam: { config: [{ subnet: 10.89.70.0/24 }] } }  # waf -> lb-gateway
-  lb-gw-net:         { internal: true, ipam: { config: [{ subnet: 10.89.71.0/24 }] } }  # lb-gateway -> gateway-N
-  gw-lbid-net:       { internal: true, ipam: { config: [{ subnet: 10.89.72.0/24 }] } }  # gateway-N -> lb-identity
-  lbid-identity-net: { internal: true, ipam: { config: [{ subnet: 10.89.73.0/24 }] } }  # lb-identity -> identity-N
+  waf-lb-net:        { internal: true, ipam: { config: [{ subnet: 10.89.70.0/24 }] } }  # (en uso, D1) waf -> lb-gateway
+  lb-gw-net:         { internal: true, ipam: { config: [{ subnet: 10.89.71.0/24 }] } }  # (en uso, D1) lb-gateway -> gateway-N
+  gw-lbid-net:       { internal: true, ipam: { config: [{ subnet: 10.89.72.0/24 }] } }  # (en uso, D1) gateway-N -> lb-identity
+  lbid-identity-net: { internal: true, ipam: { config: [{ subnet: 10.89.73.0/24 }] } }  # (en uso, D1) lb-identity -> identity-N
   cache-net:         { internal: true, ipam: { config: [{ subnet: 10.89.74.0/24 }] } }  # gateway-N -> redis (mTLS)
   # Consul tiene la IP fija 10.89.75.2 (la ACL de cada réplica admite su health check);
   # las demás se asignan en 10.89.75.128/25 para que ningún contenedor se la quite.
