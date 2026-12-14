@@ -1,0 +1,12 @@
+[13:26:00.235] Catálogo antes: [('gateway-1', '10.89.71.4', 'passing'), ('gateway-2', '10.89.71.3', 'passing'), ('gateway-3', '10.89.71.5', 'passing')]
+[13:26:00.299] Upstream de lb-gateway antes: ['gateway-1', 'gateway-2', 'gateway-3']
+[13:26:01.404] Carga: 4 clientes en bucle contra https://localhost:8088/healthz (WAF -> lb-gateway -> réplica)
+[13:26:09.404] FALLA: docker compose pause gateway-2
+[13:26:15.729] Consul marca gateway-2 critical: +6.33 s
+[13:26:15.802] gateway-2 fuera del upstream de lb-gateway: +6.40 s
+[13:26:15.881] Catálogo con la falla: [('gateway-1', 'passing'), ('gateway-2', 'critical'), ('gateway-3', 'passing')]
+[13:26:15.945] Upstream con la falla: ['gateway-1', 'gateway-3']
+[13:26:30.950] RECUPERACIÓN: docker compose unpause gateway-2
+[13:26:32.745] Consul ve gateway-2 sano otra vez: +1.79 s
+[13:26:32.810] gateway-2 de vuelta en el upstream: +1.86 s
+[13:26:41.295] Catálogo al final: [('gateway-1', '10.89.71.4', 'passing'), ('gateway-2', '10.89.71.3', 'passing'), ('gateway-3', '10.89.71.5', 'passing')]
