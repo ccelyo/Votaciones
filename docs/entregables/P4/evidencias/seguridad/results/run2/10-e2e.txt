@@ -1,0 +1,25 @@
+POST /api/auth/login -> 200
+POST /api/auth/login/mfa -> 200
+POST /api/auth/login -> 200
+POST /api/auth/login/mfa -> 200
+GET /api/auth/me -> 200
+POST /api/elections -> 201
+{'election_id': '5', 'status': 'open'}
+POST /api/identity/elections/5/voters -> 201
+(201, {'user_id': 14, 'election_id': '5', 'is_eligible': True, 'has_voted': False})
+GET /api/ballots/elections/5/parameters -> 200
+POST /api/identity/tokens/blind -> 200
+{'kid': '0501f780f30ad78f', 'variant': 'RSABSSA-SHA384-PSS-Randomized'}
+POST /api/ballots -> 201
+(201, {'election_id': '5', 'ballot_hash': 'cBkRJVDzWlIQp8xBf8NoW4PXicqUTXQVO4ALyRgpBAI', 'receipt': 'eyJ2IjoxLCJlbGVjdGlvbl9pZCI6IjUiLCJiYWxsb3RfaGFzaCI6ImNCa1JKVkR6V2xJUXA4eEJmOE5vVzRQWGljcVVUWFFWTzRBTHlSZ3BCQUkiLCJzaWduYXR1cmUiOiJwNk43bXBpLUFSeU0wX0FWYjFpeDhPSzVzaUlLZW5vUUFwb1NCOUdDSmltcF95N04zU00zcGVyWjk2X0pOWVRiS3JPSUdvQWJycmNfN1lkY3QyOWFEUSJ9', 'replayed': False})
+POST /api/ballots -> 200
+replay: 200
+POST /api/elections/5/close -> 200
+200
+POST /api/tally/elections/5 -> 200
+(200, {'election_id': '5', 'total_ballots': 1, 'invalid_ballots': 0, 'results': [{'option': 'candidata-1', 'votes': 1}, {'option': 'candidato-2', 'votes': 0}, {'option': 'voto-en-blanco', 'votes': 0}], 'tallied_at': '2026-12-14T01:35:58.400321492Z', 'event_id': '9b90d036-b8f7-5052-a2c2-65b07f985b20', 'reused': False})
+POST /api/tally/elections/5 -> 200
+(200, {'election_id': '5', 'total_ballots': 1, 'invalid_ballots': 0, 'results': [{'option': 'candidata-1', 'votes': 1}, {'option': 'candidato-2', 'votes': 0}, {'option': 'voto-en-blanco', 'votes': 0}], 'tallied_at': '2026-12-14T01:35:58.400321492Z', 'event_id': '9b90d036-b8f7-5052-a2c2-65b07f985b20', 'reused': True})
+GET /api/tally/elections/5 -> 200
+(200, {'election_id': '5', 'total_ballots': 1, 'invalid_ballots': 0, 'results': [{'option': 'candidata-1', 'votes': 1}, {'option': 'candidato-2', 'votes': 0}, {'option': 'voto-en-blanco', 'votes': 0}], 'tallied_at': '2026-12-14T01:35:58.400321492Z', 'event_id': '9b90d036-b8f7-5052-a2c2-65b07f985b20', 'reused': False})
+ELECTION_ID 5

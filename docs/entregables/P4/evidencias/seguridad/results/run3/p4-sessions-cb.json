@@ -1,0 +1,342 @@
+{
+  "checks": [
+    {
+      "section": "A",
+      "check": "token aceptado por las 3 réplicas antes del logout (caché de sesión caliente)",
+      "ok": true,
+      "detail": "calentar-gateway-1:200 calentar-gateway-1:200 calentar-gateway-2:200 calentar-gateway-2:200 calentar-gateway-3:200 calentar-gateway-3:200"
+    },
+    {
+      "section": "A",
+      "check": "logout por el WAF",
+      "ok": true,
+      "detail": "HTTP 204"
+    },
+    {
+      "section": "A",
+      "check": "se identifica la réplica que atendió el logout",
+      "ok": true,
+      "detail": "gateway-3"
+    },
+    {
+      "section": "A",
+      "check": "gateway-1 recibió el aviso de invalidación de gateway-3",
+      "ok": true,
+      "detail": "1 aviso(s) en el log"
+    },
+    {
+      "section": "A",
+      "check": "gateway-2 recibió el aviso de invalidación de gateway-3",
+      "ok": true,
+      "detail": "1 aviso(s) en el log"
+    },
+    {
+      "section": "A",
+      "check": "tras-logout-gateway-1: token revocado rechazado sin llegar al servicio",
+      "ok": true,
+      "detail": "HTTP 401, log: forwarded=False status=401 réplica=gateway-1"
+    },
+    {
+      "section": "A",
+      "check": "tras-logout-gateway-2: token revocado rechazado sin llegar al servicio",
+      "ok": true,
+      "detail": "HTTP 401, log: forwarded=False status=401 réplica=gateway-2"
+    },
+    {
+      "section": "A",
+      "check": "tras-logout-gateway-3: token revocado rechazado sin llegar al servicio",
+      "ok": true,
+      "detail": "HTTP 401, log: forwarded=False status=401 réplica=gateway-3"
+    },
+    {
+      "section": "A",
+      "check": "el mismo token por el WAF tras el logout",
+      "ok": true,
+      "detail": "HTTP 401"
+    },
+    {
+      "section": "B",
+      "check": "gateway-1: circuito de analytics abierto",
+      "ok": true,
+      "detail": "6 petición(es) hasta el 503 rápido; transiciones a open en el log: 1"
+    },
+    {
+      "section": "B",
+      "check": "sin-token-gateway-1: HTTP 401 sin contactar a analytics",
+      "ok": true,
+      "detail": "HTTP 401 en 0.009 s; log: status=401 forwarded=False attempts=0 circuit=None"
+    },
+    {
+      "section": "B",
+      "check": "token-invalido-gateway-1: HTTP 401 sin contactar a analytics",
+      "ok": true,
+      "detail": "HTTP 401 en 0.011 s; log: status=401 forwarded=False attempts=0 circuit=None"
+    },
+    {
+      "section": "B",
+      "check": "votante-ruta-admin-gateway-1: HTTP 403 sin contactar a analytics",
+      "ok": true,
+      "detail": "HTTP 403 en 0.010 s; log: status=403 forwarded=False attempts=0 circuit=None"
+    },
+    {
+      "section": "B",
+      "check": "votante-ruta-usuario-gateway-1: HTTP 503 sin contactar a analytics",
+      "ok": true,
+      "detail": "HTTP 503 en 0.010 s; log: status=503 forwarded=False attempts=0 circuit=open"
+    },
+    {
+      "section": "B",
+      "check": "gateway-2: circuito de analytics abierto",
+      "ok": true,
+      "detail": "6 petición(es) hasta el 503 rápido; transiciones a open en el log: 1"
+    },
+    {
+      "section": "B",
+      "check": "sin-token-gateway-2: HTTP 401 sin contactar a analytics",
+      "ok": true,
+      "detail": "HTTP 401 en 0.013 s; log: status=401 forwarded=False attempts=0 circuit=None"
+    },
+    {
+      "section": "B",
+      "check": "token-invalido-gateway-2: HTTP 401 sin contactar a analytics",
+      "ok": true,
+      "detail": "HTTP 401 en 0.020 s; log: status=401 forwarded=False attempts=0 circuit=None"
+    },
+    {
+      "section": "B",
+      "check": "votante-ruta-admin-gateway-2: HTTP 403 sin contactar a analytics",
+      "ok": true,
+      "detail": "HTTP 403 en 0.026 s; log: status=403 forwarded=False attempts=0 circuit=None"
+    },
+    {
+      "section": "B",
+      "check": "votante-ruta-usuario-gateway-2: HTTP 503 sin contactar a analytics",
+      "ok": true,
+      "detail": "HTTP 503 en 0.020 s; log: status=503 forwarded=False attempts=0 circuit=open"
+    },
+    {
+      "section": "B",
+      "check": "gateway-3: circuito de analytics abierto",
+      "ok": true,
+      "detail": "6 petición(es) hasta el 503 rápido; transiciones a open en el log: 1"
+    },
+    {
+      "section": "B",
+      "check": "sin-token-gateway-3: HTTP 401 sin contactar a analytics",
+      "ok": true,
+      "detail": "HTTP 401 en 0.009 s; log: status=401 forwarded=False attempts=0 circuit=None"
+    },
+    {
+      "section": "B",
+      "check": "token-invalido-gateway-3: HTTP 401 sin contactar a analytics",
+      "ok": true,
+      "detail": "HTTP 401 en 0.010 s; log: status=401 forwarded=False attempts=0 circuit=None"
+    },
+    {
+      "section": "B",
+      "check": "votante-ruta-admin-gateway-3: HTTP 403 sin contactar a analytics",
+      "ok": true,
+      "detail": "HTTP 403 en 0.013 s; log: status=403 forwarded=False attempts=0 circuit=None"
+    },
+    {
+      "section": "B",
+      "check": "votante-ruta-usuario-gateway-3: HTTP 503 sin contactar a analytics",
+      "ok": true,
+      "detail": "HTTP 503 en 0.011 s; log: status=503 forwarded=False attempts=0 circuit=open"
+    },
+    {
+      "section": "B",
+      "check": "analytics vuelve a responder 200 por el WAF tras reanudarlo",
+      "ok": true,
+      "detail": "6.4 s tras la reanudación"
+    }
+  ],
+  "probes_b": {
+    "gateway-1": [
+      [
+        "abrir-gateway-1#1",
+        "504",
+        9.604929,
+        "38b7e504-8e20-44bb-8e3b-7b1fc55c2f89"
+      ],
+      [
+        "abrir-gateway-1#2",
+        "504",
+        9.418007,
+        "2410e7cb-12e5-47ff-8a89-b4952798c075"
+      ],
+      [
+        "abrir-gateway-1#3",
+        "504",
+        9.378893,
+        "a2de7829-fe73-4cb0-91e5-a62f76570e8d"
+      ],
+      [
+        "abrir-gateway-1#4",
+        "504",
+        9.539212,
+        "5e6ccfd6-80fe-4c61-b016-aafcfec5986b"
+      ],
+      [
+        "abrir-gateway-1#5",
+        "504",
+        9.438883,
+        "d21abb38-846a-4371-a3e4-23cbbabf568b"
+      ],
+      [
+        "abrir-gateway-1#6",
+        "503",
+        0.019185,
+        "deddbf32-3c29-449c-8eb9-6934aaed273d"
+      ],
+      [
+        "sin-token-gateway-1",
+        "401",
+        0.009375,
+        "96253897-f233-4f93-8501-bbe25132f3f5"
+      ],
+      [
+        "token-invalido-gateway-1",
+        "401",
+        0.010743,
+        "d3206200-e1da-45bd-a059-c22f988ee4b2"
+      ],
+      [
+        "votante-ruta-admin-gateway-1",
+        "403",
+        0.009595,
+        "6e358ebe-8263-47ba-87af-8a41a9e84b60"
+      ],
+      [
+        "votante-ruta-usuario-gateway-1",
+        "503",
+        0.009547,
+        "a4d34485-3972-49dd-964a-a0abda1d9c5a"
+      ]
+    ],
+    "gateway-2": [
+      [
+        "abrir-gateway-2#1",
+        "504",
+        9.511358,
+        "a38b5f85-5fd4-4b7a-a459-b10da19b75f2"
+      ],
+      [
+        "abrir-gateway-2#2",
+        "504",
+        9.414161,
+        "4f32c5c1-d888-4882-84c1-311d2fa0d478"
+      ],
+      [
+        "abrir-gateway-2#3",
+        "504",
+        9.509419,
+        "b609fee2-acbd-47d1-9716-d4750adf6c4c"
+      ],
+      [
+        "abrir-gateway-2#4",
+        "504",
+        9.508575,
+        "37979b8d-b5fb-44cd-acce-3f2acd475274"
+      ],
+      [
+        "abrir-gateway-2#5",
+        "504",
+        9.506329,
+        "fb36b872-dad0-49b4-a469-15f795dfe261"
+      ],
+      [
+        "abrir-gateway-2#6",
+        "503",
+        0.02795,
+        "4c547688-abd3-4be0-848c-3dcdc829ac22"
+      ],
+      [
+        "sin-token-gateway-2",
+        "401",
+        0.01322,
+        "cdee69a4-2123-4e4c-9ffd-af32b5823843"
+      ],
+      [
+        "token-invalido-gateway-2",
+        "401",
+        0.01966,
+        "5399d73c-7614-4a4a-8a3b-3a68dfabb346"
+      ],
+      [
+        "votante-ruta-admin-gateway-2",
+        "403",
+        0.025751,
+        "29b4a514-1dfc-4b17-8925-ca64fbda91ba"
+      ],
+      [
+        "votante-ruta-usuario-gateway-2",
+        "503",
+        0.019877,
+        "171a7025-8ff7-461e-82a7-5c389e0882d3"
+      ]
+    ],
+    "gateway-3": [
+      [
+        "abrir-gateway-3#1",
+        "504",
+        9.542079,
+        "9c138bdd-a085-4261-8af2-12e4326ffc85"
+      ],
+      [
+        "abrir-gateway-3#2",
+        "504",
+        9.506539,
+        "bb94f511-1b87-4e3f-9acb-9fe61e95f790"
+      ],
+      [
+        "abrir-gateway-3#3",
+        "504",
+        9.41328,
+        "ed8e93df-2d79-4029-8860-582cc145544e"
+      ],
+      [
+        "abrir-gateway-3#4",
+        "504",
+        9.559949,
+        "b8db597c-4deb-47bf-8f61-13687706a580"
+      ],
+      [
+        "abrir-gateway-3#5",
+        "504",
+        9.382253,
+        "ab9a6535-28ef-487f-9980-a527fea1c7a4"
+      ],
+      [
+        "abrir-gateway-3#6",
+        "503",
+        0.021014,
+        "14fce131-99ea-4486-ad4e-23087220a353"
+      ],
+      [
+        "sin-token-gateway-3",
+        "401",
+        0.009137,
+        "d80fe00f-beb2-462c-b95f-5a4b8382781b"
+      ],
+      [
+        "token-invalido-gateway-3",
+        "401",
+        0.009906,
+        "a0d3abc4-a821-4c2e-a062-797a310d9033"
+      ],
+      [
+        "votante-ruta-admin-gateway-3",
+        "403",
+        0.013194,
+        "cc701457-9675-4f11-af6c-6517c877484d"
+      ],
+      [
+        "votante-ruta-usuario-gateway-3",
+        "503",
+        0.01077,
+        "e5c06239-f4d2-4f24-b7e1-7f293420f863"
+      ]
+    ]
+  }
+}

@@ -1,0 +1,52 @@
+Fecha (UTC):    2026-12-14T01:09:01Z
+Commit:         0f07aaf9b3388f987c08efce995b52b23a41c452 (feat/p4-circuit-breaker)
+Árbol de trabajo:
+  ?? docs/entregables/P4/evidencias/seguridad/
+origin/main:    c71ea1cb9750b3ced943a0e5d8f1b99d7b7dcb2a
+Docker:         29.9.2 · 5.6.1
+Node:           v26.13.1 · Python: Python 3.13.1
+Circuit Breaker por réplica:
+  gateway-1: CB=on umbral=5 abierto=10000ms lectura=3000ms reintentos=2 sesión=identity ttl=5000ms
+  gateway-2: CB=on umbral=5 abierto=10000ms lectura=3000ms reintentos=2 sesión=identity ttl=5000ms
+  gateway-3: CB=on umbral=5 abierto=10000ms lectura=3000ms reintentos=2 sesión=identity ttl=5000ms
+Contenedores del proyecto:
+votaciones-analytics-1	Up About an hour
+votaciones-analytics-fw-1	Up About an hour
+votaciones-ballot-1	Up About an hour
+votaciones-ballot-fw-1	Up About an hour
+votaciones-blind-signature-1	Up About an hour (healthy)
+votaciones-election-1	Up About an hour (healthy)
+votaciones-election-fw-1	Up About an hour
+votaciones-gateway-1-1	Up 48 minutes (healthy)
+votaciones-gateway-1-fw-1	Up 48 minutes
+votaciones-gateway-2-1	Up 48 minutes (healthy)
+votaciones-gateway-2-fw-1	Up 48 minutes
+votaciones-gateway-3-1	Up 48 minutes (healthy)
+votaciones-gateway-3-fw-1	Up 48 minutes
+votaciones-identity-1-1	Up About an hour (healthy)
+votaciones-identity-1-fw-1	Up About an hour
+votaciones-identity-2-1	Up About an hour (healthy)
+votaciones-identity-2-fw-1	Up About an hour
+votaciones-identity-3-1	Up About an hour (healthy)
+votaciones-identity-3-fw-1	Up About an hour
+votaciones-interop-adapter-1	Up About an hour (healthy)
+votaciones-interop-adapter-fw-1	Up About an hour
+votaciones-mobile-1	Up About an hour
+votaciones-mongo-1	Up About an hour (healthy)
+votaciones-mongo-results-1	Up About an hour (healthy)
+votaciones-notification-1	Up About an hour
+votaciones-notification-fw-1	Up About an hour
+votaciones-notifications-mongo-1	Up About an hour (healthy)
+votaciones-platform-1	Up About an hour
+votaciones-platform-fw-1	Up About an hour
+votaciones-postgres-1	Up About an hour (healthy)
+votaciones-postgres-census-1	Up About an hour (healthy)
+votaciones-postgres-elections-1	Up About an hour (healthy)
+votaciones-rabbitmq-1	Up About an hour (healthy)
+votaciones-rabbitmq-fw-1	Up About an hour
+votaciones-soap-registry-1	Up About an hour (healthy)
+votaciones-soap-registry-fw-1	Up About an hour
+votaciones-tally-1	Up About an hour (healthy)
+votaciones-tally-fw-1	Up About an hour
+votaciones-waf-1	Up 48 minutes (healthy)
+votaciones-waf-fw-1	Up 48 minutes

@@ -1,0 +1,25 @@
+POST /api/auth/login -> 200
+POST /api/auth/login/mfa -> 200
+POST /api/auth/login -> 200
+POST /api/auth/login/mfa -> 200
+GET /api/auth/me -> 200
+POST /api/elections -> 201
+{'election_id': '7', 'status': 'open'}
+POST /api/identity/elections/7/voters -> 201
+(201, {'user_id': 14, 'election_id': '7', 'is_eligible': True, 'has_voted': False})
+GET /api/ballots/elections/7/parameters -> 200
+POST /api/identity/tokens/blind -> 200
+{'kid': '06e2e6335c2480be', 'variant': 'RSABSSA-SHA384-PSS-Randomized'}
+POST /api/ballots -> 201
+(201, {'election_id': '7', 'ballot_hash': 'X3TDwzqOLzXN7hOooAaAkoxzFHthimbvQblV7RXV25k', 'receipt': 'eyJ2IjoxLCJlbGVjdGlvbl9pZCI6IjciLCJiYWxsb3RfaGFzaCI6IlgzVER3enFPTHpYTjdoT29vQWFBa294ekZIdGhpbWJ2UWJsVjdSWFYyNWsiLCJzaWduYXR1cmUiOiIyVWExcGdNX2h6UWxaRWV3VUg2VHhpV25XcFJtT1ctcjdqNlFKcHY4bUMtUlgweDZmR1lJZ3lkelN2Qy1kbXhTUEFKVXBLNEtTdHNBMV85X01aTUxEUSJ9', 'replayed': False})
+POST /api/ballots -> 200
+replay: 200
+POST /api/elections/7/close -> 200
+200
+POST /api/tally/elections/7 -> 200
+(200, {'election_id': '7', 'total_ballots': 1, 'invalid_ballots': 0, 'results': [{'option': 'candidata-1', 'votes': 1}, {'option': 'candidato-2', 'votes': 0}, {'option': 'voto-en-blanco', 'votes': 0}], 'tallied_at': '2026-12-14T01:49:28.336511262Z', 'event_id': '3b2d1e5e-5403-501d-985d-07c3f006034a', 'reused': False})
+POST /api/tally/elections/7 -> 200
+(200, {'election_id': '7', 'total_ballots': 1, 'invalid_ballots': 0, 'results': [{'option': 'candidata-1', 'votes': 1}, {'option': 'candidato-2', 'votes': 0}, {'option': 'voto-en-blanco', 'votes': 0}], 'tallied_at': '2026-12-14T01:49:28.336511262Z', 'event_id': '3b2d1e5e-5403-501d-985d-07c3f006034a', 'reused': True})
+GET /api/tally/elections/7 -> 200
+(200, {'election_id': '7', 'total_ballots': 1, 'invalid_ballots': 0, 'results': [{'option': 'candidata-1', 'votes': 1}, {'option': 'candidato-2', 'votes': 0}, {'option': 'voto-en-blanco', 'votes': 0}], 'tallied_at': '2026-12-14T01:49:28.336511262Z', 'event_id': '3b2d1e5e-5403-501d-985d-07c3f006034a', 'reused': False})
+ELECTION_ID 7

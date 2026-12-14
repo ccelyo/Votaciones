@@ -1,0 +1,25 @@
+POST /api/auth/login -> 200
+POST /api/auth/login/mfa -> 200
+POST /api/auth/login -> 200
+POST /api/auth/login/mfa -> 200
+GET /api/auth/me -> 200
+POST /api/elections -> 201
+{'election_id': '9', 'status': 'open'}
+POST /api/identity/elections/9/voters -> 201
+(201, {'user_id': 14, 'election_id': '9', 'is_eligible': True, 'has_voted': False})
+GET /api/ballots/elections/9/parameters -> 200
+POST /api/identity/tokens/blind -> 200
+{'kid': '346351425b1ce89b', 'variant': 'RSABSSA-SHA384-PSS-Randomized'}
+POST /api/ballots -> 201
+(201, {'election_id': '9', 'ballot_hash': 'SPLHKig8mf_vvPPSE61NEJpOWyoZDnzu79sP5ZYh0qE', 'receipt': 'eyJ2IjoxLCJlbGVjdGlvbl9pZCI6IjkiLCJiYWxsb3RfaGFzaCI6IlNQTEhLaWc4bWZfdnZQUFNFNjFORUpwT1d5b1pEbnp1NzlzUDVaWWgwcUUiLCJzaWduYXR1cmUiOiJRakxEVmJzMkFBRHVtN25Bc1dnWUxXV0RhM3hnVHMyajdTTlZBTmxKT21MbWZfOExJTThjNFdnRGNWUVdYa3VZb2FBWi1UeU45a0xMejhwZzlobHpCQSJ9', 'replayed': False})
+POST /api/ballots -> 200
+replay: 200
+POST /api/elections/9/close -> 200
+200
+POST /api/tally/elections/9 -> 200
+(200, {'election_id': '9', 'total_ballots': 1, 'invalid_ballots': 0, 'results': [{'option': 'candidata-1', 'votes': 1}, {'option': 'candidato-2', 'votes': 0}, {'option': 'voto-en-blanco', 'votes': 0}], 'tallied_at': '2026-12-14T02:10:21.449098746Z', 'event_id': '8875a990-55cd-5002-a441-07ce52e03b1b', 'reused': False})
+POST /api/tally/elections/9 -> 200
+(200, {'election_id': '9', 'total_ballots': 1, 'invalid_ballots': 0, 'results': [{'option': 'candidata-1', 'votes': 1}, {'option': 'candidato-2', 'votes': 0}, {'option': 'voto-en-blanco', 'votes': 0}], 'tallied_at': '2026-12-14T02:10:21.449098746Z', 'event_id': '8875a990-55cd-5002-a441-07ce52e03b1b', 'reused': True})
+GET /api/tally/elections/9 -> 200
+(200, {'election_id': '9', 'total_ballots': 1, 'invalid_ballots': 0, 'results': [{'option': 'candidata-1', 'votes': 1}, {'option': 'candidato-2', 'votes': 0}, {'option': 'voto-en-blanco', 'votes': 0}], 'tallied_at': '2026-12-14T02:10:21.449098746Z', 'event_id': '8875a990-55cd-5002-a441-07ce52e03b1b', 'reused': False})
+ELECTION_ID 9

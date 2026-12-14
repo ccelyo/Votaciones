@@ -1,0 +1,53 @@
+Fecha (UTC):    2026-12-14T02:08:15Z
+Commit:         0f07aaf9b3388f987c08efce995b52b23a41c452 (feat/p4-circuit-breaker)
+Árbol de trabajo:
+  ?? docs/entregables/P4/evidencias/seguridad/
+origin/main:    c71ea1cb9750b3ced943a0e5d8f1b99d7b7dcb2a
+Docker:         29.9.2 · 5.6.1
+Node:           v26.13.1 · Python: Python 3.13.1 · curl 8.17.0 (x86_64-w64-mingw32) libcurl/8.17.0 Schannel zlib/1.3.1 brotli/1.2.0 zstd/1.5.7 libidn2/2.3.8 libpsl/0.21.5 libssh2/1.11.1
+Adaptaciones:   CURL_HOME=C:/Users/Lenovo/AppData/Local/Temp/tmp.wJYVNNFJSI PYTHONUTF8=1 python3=/tmp/tmp.wJYVNNFJSI/python3
+Circuit Breaker por réplica:
+  gateway-1: CB=on umbral=5 abierto=10000ms lectura=3000ms reintentos=2 sesión=identity ttl=5000ms
+  gateway-2: CB=on umbral=5 abierto=10000ms lectura=3000ms reintentos=2 sesión=identity ttl=5000ms
+  gateway-3: CB=on umbral=5 abierto=10000ms lectura=3000ms reintentos=2 sesión=identity ttl=5000ms
+Contenedores del proyecto:
+votaciones-analytics-1	Up 2 hours
+votaciones-analytics-fw-1	Up 2 hours
+votaciones-ballot-1	Up 2 hours
+votaciones-ballot-fw-1	Up 2 hours
+votaciones-blind-signature-1	Up 2 hours (healthy)
+votaciones-election-1	Up 2 hours (healthy)
+votaciones-election-fw-1	Up 2 hours
+votaciones-gateway-1-1	Up 2 hours (healthy)
+votaciones-gateway-1-fw-1	Up 2 hours
+votaciones-gateway-2-1	Up 2 hours (healthy)
+votaciones-gateway-2-fw-1	Up 2 hours
+votaciones-gateway-3-1	Up 2 hours (healthy)
+votaciones-gateway-3-fw-1	Up 2 hours
+votaciones-identity-1-1	Up 2 hours (healthy)
+votaciones-identity-1-fw-1	Up 2 hours
+votaciones-identity-2-1	Up 2 hours (healthy)
+votaciones-identity-2-fw-1	Up 2 hours
+votaciones-identity-3-1	Up 2 hours (healthy)
+votaciones-identity-3-fw-1	Up 2 hours
+votaciones-interop-adapter-1	Up 2 hours (healthy)
+votaciones-interop-adapter-fw-1	Up 2 hours
+votaciones-mobile-1	Up 2 hours
+votaciones-mongo-1	Up 2 hours (healthy)
+votaciones-mongo-results-1	Up 2 hours (healthy)
+votaciones-notification-1	Up 2 hours
+votaciones-notification-fw-1	Up 2 hours
+votaciones-notifications-mongo-1	Up 2 hours (healthy)
+votaciones-platform-1	Up 2 hours
+votaciones-platform-fw-1	Up 2 hours
+votaciones-postgres-1	Up 2 hours (healthy)
+votaciones-postgres-census-1	Up 2 hours (healthy)
+votaciones-postgres-elections-1	Up 2 hours (healthy)
+votaciones-rabbitmq-1	Up 2 hours (healthy)
+votaciones-rabbitmq-fw-1	Up 2 hours
+votaciones-soap-registry-1	Up 2 hours (healthy)
+votaciones-soap-registry-fw-1	Up 2 hours
+votaciones-tally-1	Up 2 hours (healthy)
+votaciones-tally-fw-1	Up 2 hours
+votaciones-waf-1	Up 2 hours (healthy)
+votaciones-waf-fw-1	Up 2 hours

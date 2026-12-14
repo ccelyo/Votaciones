@@ -1,0 +1,11 @@
+paso	escenario	código_salida	duración_s
+01-secure-channel	1 Secure Channel	0	120
+02-reverse-proxy-static	2 Reverse Proxy	1	10
+03-reverse-proxy-live	2 Reverse Proxy	1	55
+04-segmentation	3 Network Segmentation	0	469
+05-waf	4 WAF	0	4
+06-rbac-live	5 RBAC	0	1
+07-rbac-unit-identity	5 RBAC	0	42
+08-gateway-unit	2/5 Gateway	0	7
+09-p4-sessions-cb	2/5 + C4	0	70
+10-e2e	flujo de voto (gRPC mTLS identity->ballot)	0	2

@@ -1,0 +1,48 @@
+Reverse Proxy · modo estático (sin daemon de Docker)
+
+Estático 1. Solo el WAF y mobile publican puertos (docker compose config)
+  ✔ waf publica ['3000', '8088'] (esperado ['3000', '8088'])
+  ✔ mobile publica ['8092'] (esperado ['8092'])
+  ✔ identity-1 sin puertos en el host
+  ✔ identity-2 sin puertos en el host
+  ✔ identity-3 sin puertos en el host
+  ✔ gateway-1 sin puertos en el host
+  ✔ gateway-2 sin puertos en el host
+  ✔ gateway-3 sin puertos en el host
+  ✔ platform sin puertos en el host
+  ✔ ballot sin puertos en el host
+  ✔ tally sin puertos en el host
+  ✔ analytics sin puertos en el host
+  ✔ blind-signature sin puertos en el host
+  ✔ election sin puertos en el host
+  ✔ ningún otro servicio publica puertos
+Estático 2. El Gateway (sus 3 réplicas) comprueba la sesión en identity
+  ✔ GATEWAY_SESSION_CHECK=identity
+  ✔ GATEWAY_AUTH_URL=https://identity:8000 (mTLS hacia identity)
+  ✔ GATEWAY_SESSION_CACHE_TTL_MS=5000
+Estático 3. La CLI no usa rutas internas de los servicios
+  ✔ todos los literales de ruta de admin-cli/src/main son /api/... o sufijos conocidos
+  ✔ ApiClient.send() valida cada ruta con requireCatalogPath
+  ✘ pruebas de la CLI fallaron (ver mvnw test):
+      WARNING: Please consider reporting this to the maintainers of class com.google.common.util.concurrent.AbstractFuture$UnsafeAtomicHelper
+      WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
+      WARNING: Final field _cipher in class org.sonatype.plexus.components.sec.dispatcher.DefaultSecDispatcher has been mutated reflectively by class org.eclipse.sisu.bean.BeanPropertyField in unnamed module @17c1bced (file:/C:/Users/Lenovo/.m2/wrapper/dists/apache-maven-3.9.9/3477a4f1/lib/org.eclipse.sisu.inject-0.9.0.M3.jar)
+      WARNING: Use --enable-final-field-mutation=ALL-UNNAMED to avoid a warning
+      WARNING: Mutating final fields will be blocked in a future release unless final field mutation is enabled
+      [ERROR] Failed to execute goal on project admin-cli: Could not resolve dependencies for project votaciones:admin-cli:jar:0.1.0
+      [ERROR] dependency: info.picocli:picocli:jar:4.7.6 (compile)
+      [ERROR] 	Cannot access central (https://repo.maven.apache.org/maven2) in offline mode and the artifact info.picocli:picocli:jar:4.7.6 has not been downloaded from it before.
+      [ERROR] dependency: com.fasterxml.jackson.core:jackson-databind:jar:2.17.2 (compile)
+      [ERROR] 	Cannot access central (https://repo.maven.apache.org/maven2) in offline mode and the artifact com.fasterxml.jackson.core:jackson-databind:jar:2.17.2 has not been downloaded from it before.
+      [ERROR] dependency: org.junit.jupiter:junit-jupiter:jar:5.10.3 (test)
+      [ERROR] 	Cannot access central (https://repo.maven.apache.org/maven2) in offline mode and the artifact org.junit.jupiter:junit-jupiter:jar:5.10.3 has not been downloaded from it before.
+      [ERROR] 
+      [ERROR] -> [Help 1]
+      [ERROR] 
+      [ERROR] To see the full stack trace of the errors, re-run Maven with the -e switch.
+      [ERROR] Re-run Maven using the -X switch to enable full debug logging.
+      [ERROR] 
+      [ERROR] For more information about the errors and possible solutions, please read the following articles:
+      [ERROR] [Help 1] http://cwiki.apache.org/confluence/display/MAVEN/DependencyResolutionException
+
+Resultado: 20 correctos, 1 fallidos.

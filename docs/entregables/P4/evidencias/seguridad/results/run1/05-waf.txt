@@ -1,0 +1,32 @@
+WAF · API Gateway (https://localhost:8088) y Web SSR (https://localhost:3000)
+
+Ataques (deben dar 403):
+  ✘ block   000  SQLi en query (tautología)
+  ✘ block   000  SQLi UNION SELECT en query
+  ✘ block   000  SQLi en el JSON de login
+  ✘ block   000  SQLi en la web (BFF)
+  ✘ block   000  XSS reflejado en query
+  ✘ block   000  XSS en el cuerpo JSON
+  ✘ block   000  XSS en la web
+  ✘ block   000  Path traversal en la ruta
+  ✘ block   000  Path traversal codificado en query
+  ✘ block   000  Inyección de comandos (Unix)
+  ✘ block   000  Inyección de comandos en JSON
+  ✘ block   000  Log4Shell / JNDI en cabecera
+  ✘ block   000  Escáner (User-Agent sqlmap)
+  ✘ block   000  Escáner (User-Agent Nikto)
+  ✘ block   000  Acceso a archivo sensible (.env)
+  ✘ block   000  Inclusión remota de archivos (RFI)
+
+Tráfico legítimo (no debe dar 403):
+  ✘ allow   000  Catálogo de rutas del Gateway
+  ✘ allow   000  Salud del Gateway
+  ✘ allow   000  Elecciones abiertas (API)
+  ✘ allow   000  Login con credenciales válidas
+  ✘ allow   000  Login con contraseña con símbolos
+  ✘ allow   000  Ruta protegida sin token (401)
+  ✘ allow   000  Página de inicio (web)
+  ✘ allow   000  Página de login (web)
+  ✘ allow   000  Elecciones abiertas vía BFF (web)
+
+Resultado: 0 correctos, 25 fallidos.
