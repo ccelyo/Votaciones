@@ -1,0 +1,25 @@
+# SOLO DESARROLLO: publica la UI y la API de Consul en http://127.0.0.1:8500/ui
+# (CONSUL_UI_PORT), sin TLS ni autenticación.
+#
+#   docker compose -f docker-compose.yml -f docker-compose.consul-ui.yml up -d
+#
+# Abre el puerto HTTP 8500 (en el stack normal solo existe HTTPS 8501 con mTLS) y
+# reabre el mismo riesgo que docker-compose.rabbitmq-ui.yml: dev-access-net no es
+# interna y el tráfico del host llega enmascarado con la IP del gateway del bridge,
+# así que la ACL no lo distingue de otro contenedor en una red no interna. Quien
+# llegue a esta UI puede dar de baja instancias. Sin este archivo, el catálogo se
+# consulta con: bash docs/entregables/P4/evidencias/c2-service-discovery/catalog.sh
+services:
+  consul:
+    command: ["agent", "-hcl", "ports { http = 8500 }"]
+    ports: ["127.0.0.1:${CONSUL_UI_PORT:-8500}:8500"]
+    networks: [dev-access-net]
+  consul-fw:
+    environment:
+      FW_ALLOW: >-
+        tcp:8501:10.89.75.0/24
+        tcp:8500:10.89.12.1/32
+
+networks:
+  dev-access-net:
+    ipam: { config: [{ subnet: 10.89.12.0/24 }] }
