@@ -45,7 +45,7 @@ def create_app(
             )
 
         relay = None
-        if start_relay and (publisher is not None or settings.rabbitmq_uri):
+        if start_relay and (publisher is not None or settings.amqp_uris):
             factory = app.state.session_factory
 
             def periodic() -> None:
@@ -57,7 +57,7 @@ def create_app(
 
             relay = OutboxRelay(
                 factory,
-                publisher or RabbitPublisher(settings.rabbitmq_uri, settings.exchange),
+                publisher or RabbitPublisher(settings.amqp_uris, settings.exchange),
                 interval_seconds=settings.relay_interval_seconds,
                 batch_size=settings.relay_batch_size,
                 periodic=periodic,

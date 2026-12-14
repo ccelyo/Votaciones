@@ -39,14 +39,18 @@ func TestPublishTallyCompletedToRabbitMQ(t *testing.T) {
 	if err := channel.ExchangeDeclare(exchange, amqp.ExchangeTopic, true, false, false, false, nil); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := channel.QueueDeclare(queue, false, true, false, false, nil); err != nil {
+	// Classic explícito: el broker de la evidencia usa default_queue_type=quorum,
+	// que no admite colas no durables ni auto-delete.
+	if _, err := channel.QueueDeclare(queue, false, true, false, false, amqp.Table{
+		"x-queue-type": "classic",
+	}); err != nil {
 		t.Fatal(err)
 	}
 	if err := channel.QueueBind(queue, "tally.completed", exchange, false, nil); err != nil {
 		t.Fatal(err)
 	}
 
-	broker := publisher.NewRabbit(uri, exchange, 3)
+	broker := publisher.NewRabbit([]string{uri}, exchange, 3)
 	defer broker.Close()
 	envelope := events.NewCompleted(
 		"e2e-election",

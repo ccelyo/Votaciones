@@ -16,26 +16,30 @@ export interface GenericConsumerOptions<T> {
 
 export class RabbitConsumer<T> {
   constructor(
-    private readonly url: string,
+    private readonly urls: string[],
     private readonly options: GenericConsumerOptions<T>,
-  ) {}
+  ) {
+    if (urls.length === 0) throw new Error('rabbitmq: no AMQP URL configured')
+  }
 
   async run(): Promise<never> {
-    let delay = 1000
+    let delay = 500
+    let next = 0
     for (;;) {
       try {
-        await this.consumeOnce()
-        delay = 1000
+        await this.consumeOnce(this.urls[next % this.urls.length]!)
+        delay = 500
       } catch (error) {
         console.error(`RabbitMQ consumer stopped: ${String(error)}`)
+        next += 1
         await new Promise((resolve) => setTimeout(resolve, delay))
-        delay = Math.min(delay * 2, 30000)
+        delay = Math.min(delay * 2, 5000)
       }
     }
   }
 
-  private async consumeOnce(): Promise<void> {
-    const connection = await amqp.connect(this.url)
+  private async consumeOnce(url: string): Promise<void> {
+    const connection = await amqp.connect(url)
     try {
       const channel = await connection.createChannel()
       await declareTopology(channel, this.options)
@@ -69,11 +73,17 @@ async function declareTopology(
   options: GenericConsumerOptions<unknown>,
 ): Promise<void> {
   await channel.assertExchange(options.deadLetterExchange, 'fanout', { durable: true })
-  await channel.assertQueue(`${options.queue}.dlq`, { durable: true })
+  await channel.assertQueue(`${options.queue}.dlq`, {
+    durable: true,
+    arguments: { 'x-queue-type': 'quorum' },
+  })
   await channel.bindQueue(`${options.queue}.dlq`, options.deadLetterExchange, '')
   await channel.assertQueue(options.queue, {
     durable: true,
-    arguments: { 'x-dead-letter-exchange': options.deadLetterExchange },
+    arguments: {
+      'x-dead-letter-exchange': options.deadLetterExchange,
+      'x-queue-type': 'quorum',
+    },
   })
 
   for (const binding of options.bindings) {

@@ -557,6 +557,6 @@ replica set.
 | `ANALYTICS_HTTP_ADDR` | `0.0.0.0:8090` | Dirección HTTP. `PORT` (Cloud Run) tiene prioridad |
 | `ANALYTICS_MONGODB_URI` | `mongodb://localhost:27017` | MongoDB «Results» |
 | `ANALYTICS_MONGODB_DATABASE` | `results` | |
-| `ANALYTICS_RABBITMQ_URI` | `amqp://guest:guest@localhost:5672/%2f` | |
+| `ANALYTICS_RABBITMQ_URIS` / `ANALYTICS_RABBITMQ_URI` | `amqp://guest:guest@localhost:5672/%2f` | Lista separada por comas o una sola URL |
 | `ANALYTICS_PREFETCH` | `16` | Mensajes en vuelo por consumidor |
 | `RUST_LOG` | `info` | Nivel de logs (JSON a stdout) |

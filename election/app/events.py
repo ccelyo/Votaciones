@@ -89,10 +89,17 @@ class Publisher(Protocol):
 
 
 class RabbitPublisher:
-    """Publicador AMQP con publisher confirms; se reconecta perezosamente."""
+    """Publicador AMQP con publisher confirms; se reconecta perezosamente.
 
-    def __init__(self, uri: str, exchange: str):
-        self._uri = uri
+    Acepta una o varias URLs. En cada publicación intenta la URL actual y, si
+    falla, rota a la siguiente; el outbox conserva el ``event_id`` y el orden.
+    """
+
+    def __init__(self, uris: list[str] | str, exchange: str):
+        if isinstance(uris, str):
+            uris = [uris]
+        self._uris = [uri.strip() for uri in uris if uri.strip()]
+        self._next = 0
         self._exchange = exchange
         self._connection = None
         self._channel = None
@@ -103,9 +110,12 @@ class RabbitPublisher:
         if self._channel is not None and self._channel.is_open:
             return self._channel
         self.close()
-        parameters = pika.URLParameters(self._uri)
+        if not self._uris:
+            raise RuntimeError("rabbitmq: no AMQP URI configured")
+        parameters = pika.URLParameters(self._uris[self._next % len(self._uris)])
         parameters.connection_attempts = 1
         parameters.socket_timeout = 5
+        parameters.heartbeat = 30
         self._connection = pika.BlockingConnection(parameters)
         channel = self._connection.channel()
         # Mismas opciones que declaran Analytics y Notifications: topic + durable.
@@ -117,27 +127,34 @@ class RabbitPublisher:
     def publish(self, routing_key: str, event_id: str, body: bytes) -> None:
         import pika
 
-        channel = self._ensure_channel()
-        # Con confirms, basic_publish lanza excepción si el broker hace nack. No se
-        # usa ``mandatory``: un tipo sin consumidores (hoy ``election.opened``)
-        # bloquearía el outbox. Las colas de los consumidores deben existir antes
-        # (las declaran ellos mismos o la definición de RabbitMQ).
-        try:
-            channel.basic_publish(
-                exchange=self._exchange,
-                routing_key=routing_key,
-                body=body,
-                properties=pika.BasicProperties(
-                    content_type="application/json",
-                    delivery_mode=pika.DeliveryMode.Persistent,
-                    message_id=event_id,
-                    type=routing_key,
-                    app_id=PRODUCER,
-                ),
-            )
-        except Exception:
-            self.close()
-            raise
+        last_error: Exception | None = None
+        for _ in range(max(1, len(self._uris))):
+            try:
+                channel = self._ensure_channel()
+                # Con confirms, basic_publish lanza excepción si el broker hace nack. No se
+                # usa ``mandatory``: un tipo sin consumidores (hoy ``election.opened``)
+                # bloquearía el outbox. Las colas de los consumidores deben existir antes
+                # (las declaran ellos mismos o la definición de RabbitMQ).
+                channel.basic_publish(
+                    exchange=self._exchange,
+                    routing_key=routing_key,
+                    body=body,
+                    properties=pika.BasicProperties(
+                        content_type="application/json",
+                        delivery_mode=pika.DeliveryMode.Persistent,
+                        message_id=event_id,
+                        type=routing_key,
+                        app_id=PRODUCER,
+                    ),
+                )
+                return
+            except Exception as error:  # noqa: BLE001 - se intenta el siguiente nodo
+                last_error = error
+                self.close()
+                self._next += 1
+        if last_error is not None:
+            raise last_error
+        raise RuntimeError("rabbitmq: no AMQP URI configured")
 
     def close(self) -> None:
         connection, self._connection, self._channel = self._connection, None, None

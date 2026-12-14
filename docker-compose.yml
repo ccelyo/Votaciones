@@ -55,6 +55,11 @@ x-netfw: &netfw
   # servicio, arrancar los dos: `docker compose start <x> <x>-fw` (o `docker compose up -d`).
   restart: unless-stopped
 
+# URLs AMQP de los tres nodos (escenario C3). Los clientes las recorren en orden
+# y rotan a la siguiente si una conexión falla. La variable singular histórica
+# sigue funcionando como respaldo en cada servicio.
+x-rabbitmq-uris: &rabbitmq-uris "amqp://guest:guest@rabbitmq-1:5672/%2f,amqp://guest:guest@rabbitmq-2:5672/%2f,amqp://guest:guest@rabbitmq-3:5672/%2f"
+
 # --- Prototipo 4: réplicas con nombre propio -------------------------------------
 # Gateway e Identity corren como `<servicio>-1..3` y no con `deploy.replicas`: cada
 # réplica necesita su propio sidecar `<servicio>-N-fw`, y `network_mode:
@@ -159,8 +164,8 @@ x-gateway: &gateway
       condition: service_healthy
     redis:
       condition: service_healthy
-    rabbitmq:
-      condition: service_healthy
+    rabbitmq-bootstrap:
+      condition: service_completed_successfully
   environment:
     # Auth y Election aún viven dentro de identity: cuando se separen, solo
     # cambian estas URLs.
@@ -176,7 +181,7 @@ x-gateway: &gateway
     GATEWAY_REDIS_TLS_CA_FILE: /run/ca/ca.crt
     GATEWAY_REDIS_TLS_CERT_FILE: /run/certs/tls.crt
     GATEWAY_REDIS_TLS_KEY_FILE: /run/certs/tls.key
-    GATEWAY_RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672/%2f
+    GATEWAY_RABBITMQ_URIS: *rabbitmq-uris
     GATEWAY_READ_CACHE_TTL_MS: ${GATEWAY_READ_CACHE_TTL_MS:-30000}
     GATEWAY_READ_CACHE_MAX_BYTES: ${GATEWAY_READ_CACHE_MAX_BYTES:-262144}
     GATEWAY_TLS_REQUIRED: "true"
@@ -294,12 +299,12 @@ services:
         condition: service_completed_successfully
       mongo:
         condition: service_healthy
-      rabbitmq:
-        condition: service_healthy
+      rabbitmq-bootstrap:
+        condition: service_completed_successfully
     environment:
       MONGODB_URI: mongodb://mongo:27017/?replicaSet=rs0&directConnection=true
       MONGODB_DATABASE: votaciones
-      BALLOT_RABBITMQ_URI: amqp://guest:guest@rabbitmq:5672/%2f
+      BALLOT_RABBITMQ_URIS: *rabbitmq-uris
       BALLOT_RECEIPT_PRIVATE_KEY: ${BALLOT_RECEIPT_PRIVATE_KEY:-NDmGYtqqwr1bI7YmEEWO+G18wItrcVOi4Ac/WAhGQbYLvTScxo+fKLPt8u1yAOf6ng9rs5uLswbN3fDoL056+Q==}
       BALLOT_GRPC_ADDR: 0.0.0.0:9091
       BALLOT_HTTP_TLS_CERT_FILE: /run/certs/tls.crt
@@ -498,11 +503,11 @@ services:
         condition: service_completed_successfully
       postgres-elections:
         condition: service_healthy
-      rabbitmq:
-        condition: service_healthy
+      rabbitmq-bootstrap:
+        condition: service_completed_successfully
     environment:
       ELECTION_DATABASE_URL: postgresql://elections:elections@postgres-elections:5432/elections
-      ELECTION_RABBITMQ_URI: amqp://guest:guest@rabbitmq:5672/%2f
+      ELECTION_RABBITMQ_URIS: *rabbitmq-uris
       ELECTION_JWT_SECRET: ${GATEWAY_JWT_SECRET:-}
       ELECTION_DEV_AUTH: "true"
       ELECTION_TLS_REQUIRED: "true"
@@ -701,19 +706,26 @@ services:
     # Solo sirve archivos estáticos; no llama a ningún servicio desde el contenedor.
     networks: [mobile-net]
 
-  rabbitmq:
+  # --- Prototipo 4, escenario C3: clúster RabbitMQ de 3 nodos -------------------
+  # Los tres nodos comparten la cookie Erlang y se descubren por
+  # `cluster_formation.classic_config`. Cada uno se conecta a las seis redes de
+  # cliente para que cualquier cliente pueda fallar a cualquier nodo; la
+  # segmentación entre clientes se mantiene porque cada uno sigue en su red.
+  # El tipo de cola (quórum) y la topología están en rabbitmq/definitions.json.
+  #
+  # Sin `restart:`: las demos de caída usan `docker compose kill/stop` y el nodo
+  # debe quedarse caído hasta que el operador lo arranque de nuevo.
+  rabbitmq-1:
     image: rabbitmq:4-management-alpine
-    # La topología se declara una vez al arrancar: exchanges duraderos, colas
-    # con DLQ y bindings (ver tally/docs/events.md). Los servicios también la
-    # declaran de forma idempotente, así que pueden arrancar sin este archivo.
+    hostname: rabbitmq-1
+    environment:
+      RABBITMQ_NODENAME: rabbit@rabbitmq-1
+      RABBITMQ_ERLANG_COOKIE: ${RABBITMQ_ERLANG_COOKIE:-votaciones-c3-dev-cookie}
     volumes:
       - ./rabbitmq/rabbitmq.conf:/etc/rabbitmq/rabbitmq.conf:ro
-      - ./rabbitmq/definitions.json:/etc/rabbitmq/definitions.json:ro
-    # La UI de gestión (guest/guest) ya no se publica: desde una red no interna era
-    # alcanzable por cualquier contenedor de otra red no interna (p. ej. el WAF).
-    # Para desarrollo: docker compose -f docker-compose.yml -f docker-compose.rabbitmq-ui.yml up -d
-    # Una red por cliente del broker: los clientes no se ven entre sí.
+      - rabbitmq-1-data:/var/lib/rabbitmq
     networks:
+      - mq-cluster-net
       - mq-ballot-net
       - mq-election-net
       - mq-tally-net
@@ -725,15 +737,134 @@ services:
       interval: 5s
       retries: 30
 
-  # Solo AMQP y solo desde las redes de sus clientes; la API de gestión (15672)
-  # queda cerrada para todos.
-  rabbitmq-fw:
-    <<: *netfw
-    network_mode: service:rabbitmq
-    depends_on: [rabbitmq]
+  rabbitmq-2:
+    image: rabbitmq:4-management-alpine
+    hostname: rabbitmq-2
+    depends_on:
+      rabbitmq-1:
+        condition: service_healthy
     environment:
-      FW_NAME: rabbitmq
+      RABBITMQ_NODENAME: rabbit@rabbitmq-2
+      RABBITMQ_ERLANG_COOKIE: ${RABBITMQ_ERLANG_COOKIE:-votaciones-c3-dev-cookie}
+    volumes:
+      - ./rabbitmq/rabbitmq.conf:/etc/rabbitmq/rabbitmq.conf:ro
+      - rabbitmq-2-data:/var/lib/rabbitmq
+    networks:
+      - mq-cluster-net
+      - mq-ballot-net
+      - mq-election-net
+      - mq-tally-net
+      - mq-analytics-net
+      - mq-notification-net
+      - mq-gateway-net
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 5s
+      retries: 30
+
+  rabbitmq-3:
+    image: rabbitmq:4-management-alpine
+    hostname: rabbitmq-3
+    depends_on:
+      rabbitmq-1:
+        condition: service_healthy
+    environment:
+      RABBITMQ_NODENAME: rabbit@rabbitmq-3
+      RABBITMQ_ERLANG_COOKIE: ${RABBITMQ_ERLANG_COOKIE:-votaciones-c3-dev-cookie}
+    volumes:
+      - ./rabbitmq/rabbitmq.conf:/etc/rabbitmq/rabbitmq.conf:ro
+      - rabbitmq-3-data:/var/lib/rabbitmq
+    networks:
+      - mq-cluster-net
+      - mq-ballot-net
+      - mq-election-net
+      - mq-tally-net
+      - mq-analytics-net
+      - mq-notification-net
+      - mq-gateway-net
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 5s
+      retries: 30
+
+  # Importa la topología una sola vez, cuando los tres nodos están en línea.
+  # Evita que cada nodo cargue definitions.json antes de formar el clúster.
+  rabbitmq-bootstrap:
+    image: rabbitmq:4-management-alpine
+    depends_on:
+      rabbitmq-1:
+        condition: service_healthy
+      rabbitmq-2:
+        condition: service_healthy
+      rabbitmq-3:
+        condition: service_healthy
+    environment:
+      RABBITMQ_ERLANG_COOKIE: ${RABBITMQ_ERLANG_COOKIE:-votaciones-c3-dev-cookie}
+    volumes:
+      - ./rabbitmq/definitions.json:/etc/rabbitmq/definitions.json:ro
+    networks: [mq-cluster-net]
+    command:
+      - /bin/sh
+      - -c
+      - |
+        set -e
+        until rabbitmq-diagnostics -q -n rabbit@rabbitmq-1 ping; do sleep 2; done
+        timeout 180 rabbitmqctl -n rabbit@rabbitmq-1 await_online_nodes 3
+        attempts=0
+        until rabbitmqctl -n rabbit@rabbitmq-1 import_definitions /etc/rabbitmq/definitions.json; do
+          attempts=$((attempts + 1))
+          if [ "$attempts" -ge 30 ]; then
+            echo "definitions import failed after 30 attempts" >&2
+            exit 1
+          fi
+          sleep 2
+        done
+    restart: "no"
+
+  # Un sidecar por nodo: el tráfico AMQP solo entra desde las redes de cliente y
+  # el de Erlang (epmd y distribución) solo desde mq-cluster-net. La UI de
+  # gestión (15672) queda cerrada salvo con docker-compose.rabbitmq-ui.yml.
+  rabbitmq-1-fw:
+    <<: *netfw
+    network_mode: service:rabbitmq-1
+    depends_on: [rabbitmq-1]
+    environment:
+      FW_NAME: rabbitmq-1
       FW_ALLOW: >-
+        tcp:4369:10.89.76.0/24
+        tcp:25672:10.89.76.0/24
+        tcp:5672:10.89.60.0/24
+        tcp:5672:10.89.61.0/24
+        tcp:5672:10.89.62.0/24
+        tcp:5672:10.89.63.0/24
+        tcp:5672:10.89.64.0/24
+        tcp:5672:10.89.65.0/24
+
+  rabbitmq-2-fw:
+    <<: *netfw
+    network_mode: service:rabbitmq-2
+    depends_on: [rabbitmq-2]
+    environment:
+      FW_NAME: rabbitmq-2
+      FW_ALLOW: >-
+        tcp:4369:10.89.76.0/24
+        tcp:25672:10.89.76.0/24
+        tcp:5672:10.89.60.0/24
+        tcp:5672:10.89.61.0/24
+        tcp:5672:10.89.62.0/24
+        tcp:5672:10.89.63.0/24
+        tcp:5672:10.89.64.0/24
+        tcp:5672:10.89.65.0/24
+
+  rabbitmq-3-fw:
+    <<: *netfw
+    network_mode: service:rabbitmq-3
+    depends_on: [rabbitmq-3]
+    environment:
+      FW_NAME: rabbitmq-3
+      FW_ALLOW: >-
+        tcp:4369:10.89.76.0/24
+        tcp:25672:10.89.76.0/24
         tcp:5672:10.89.60.0/24
         tcp:5672:10.89.61.0/24
         tcp:5672:10.89.62.0/24
@@ -806,8 +937,8 @@ services:
         condition: service_completed_successfully
       ballot:
         condition: service_started
-      rabbitmq:
-        condition: service_healthy
+      rabbitmq-bootstrap:
+        condition: service_completed_successfully
     environment:
       TALLY_HTTP_ADDR: ":8092"
       BALLOT_URL: https://ballot:8080
@@ -819,7 +950,7 @@ services:
       BALLOT_TLS_CERT_FILE: /run/certs/tls.crt
       BALLOT_TLS_KEY_FILE: /run/certs/tls.key
       TALLY_BALLOT_TOKEN: ${BALLOT_TALLY_TOKEN:-dev-tally-token}
-      TALLY_RABBITMQ_URI: amqp://guest:guest@rabbitmq:5672/%2f
+      TALLY_RABBITMQ_URIS: *rabbitmq-uris
       TALLY_EXCHANGE: tally.events
       # P1 guarda la opción en claro; P2 puede desactivarlo con "false".
       TALLY_ALLOW_PLAINTEXT: "true"
@@ -867,12 +998,12 @@ services:
         condition: service_completed_successfully
       mongo-results:
         condition: service_healthy
-      rabbitmq:
-        condition: service_healthy
+      rabbitmq-bootstrap:
+        condition: service_completed_successfully
     environment:
       ANALYTICS_MONGODB_URI: mongodb://mongo-results:27017
       ANALYTICS_MONGODB_DATABASE: results
-      ANALYTICS_RABBITMQ_URI: amqp://guest:guest@rabbitmq:5672/%2f
+      ANALYTICS_RABBITMQ_URIS: *rabbitmq-uris
       ANALYTICS_TLS_REQUIRED: "true"
       ANALYTICS_TLS_CERT_FILE: /run/certs/tls.crt
       ANALYTICS_TLS_KEY_FILE: /run/certs/tls.key
@@ -910,13 +1041,13 @@ services:
         condition: service_completed_successfully
       notifications-mongo:
         condition: service_healthy
-      rabbitmq:
-        condition: service_healthy
+      rabbitmq-bootstrap:
+        condition: service_completed_successfully
     environment:
       PORT: 3000
       MONGO_URL: mongodb://notifications-mongo:27017
       MONGO_DATABASE: notifications
-      RABBIT_URL: amqp://guest:guest@rabbitmq:5672/
+      NOTIFICATION_RABBITMQ_URIS: *rabbitmq-uris
       RABBIT_PREFETCH: 10
       NOTIFICATION_TLS_REQUIRED: "true"
       NOTIFICATION_TLS_CERT_FILE: /run/certs/tls.crt
@@ -1032,3 +1163,7 @@ volumes:
   results-data:
   notifications-data:
   redis-data:
+  # Escenario C3: un volumen por nodo; el tipo de cola no se puede cambiar in situ.
+  rabbitmq-1-data:
+  rabbitmq-2-data:
+  rabbitmq-3-data:

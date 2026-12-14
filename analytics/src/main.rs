@@ -2,7 +2,7 @@ use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
 use std::{fs::File, io::BufReader, net::SocketAddr};
 
-use analytics::consumer::Consumer;
+use analytics::consumer::{parse_uris, Consumer};
 use analytics::http::{AppState, router};
 use analytics::store::Store;
 use axum_server::tls_rustls::RustlsConfig;
@@ -60,8 +60,14 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
 
     let (shutdown_tx, shutdown_rx) = watch::channel(false);
     let ready = Arc::new(AtomicBool::new(false));
+    let rabbit_uris = parse_uris(
+        &env_or("ANALYTICS_RABBITMQ_URIS", ""),
+        &env_or("ANALYTICS_RABBITMQ_URI", DEFAULT_RABBITMQ_URI),
+        DEFAULT_RABBITMQ_URI,
+    );
     let consumer = Consumer {
-        uri: env_or("ANALYTICS_RABBITMQ_URI", DEFAULT_RABBITMQ_URI),
+        uris: rabbit_uris,
+        next: 0,
         prefetch,
         store: store.clone(),
         ready: ready.clone(),

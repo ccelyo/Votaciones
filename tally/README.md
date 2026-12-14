@@ -177,7 +177,7 @@ Sobre híbrido binario: `uint16 key_len` (big endian) ‖ llave envuelta ‖ non
 | `TALLY_HTTP_ADDR` | `:8092` | Escucha HTTP |
 | `BALLOT_URL` | `http://localhost:8080` | Base REST de Ballot |
 | `TALLY_BALLOT_TOKEN` | vacío | Bearer compartido con `BALLOT_TALLY_TOKEN` |
-| `TALLY_RABBITMQ_URI` / `RABBITMQ_URI` | `amqp://guest:guest@localhost:5672/` | Broker |
+| `TALLY_RABBITMQ_URIS` / `TALLY_RABBITMQ_URI` / `RABBITMQ_URI` | `amqp://guest:guest@localhost:5672/` | Broker o lista de brokers separada por comas |
 | `TALLY_EXCHANGE` | `tally.events` | Exchange topic de salida |
 | `TALLY_PRIVATE_KEY` | vacío | Clave RSA por defecto (PEM, DER o base64) |
 | `TALLY_PRIVATE_KEY_FILE` | vacío | Archivo con la clave |

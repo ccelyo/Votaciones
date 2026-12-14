@@ -192,7 +192,7 @@ la hora de emisión del token en identidad; el orden lo da `seq`.
 | `BALLOT_HTTP_TLS_CERT_FILE` · `_KEY_FILE` · `_CLIENT_CA_FILE` | — | Certificado servidor y certificado de autorización público de clientes para HTTPS/mTLS |
 | `BALLOT_GRPC_TLS_CERT_FILE` · `_KEY_FILE` · `_CLIENT_CA_FILE` | — | Certificado servidor y certificado de autorización público de clientes para gRPC/mTLS |
 | `BALLOT_TLS_REQUIRED` | `false` | Exige ambos listeners TLS |
-| `BALLOT_RABBITMQ_URI` | vacío → no publica ni consume | `amqp://usuario:clave@host:5672/%2f`. Sin ella no hay `votes.cast` ni se leen `election.events` (ver `docs/election-events.md`) |
+| `BALLOT_RABBITMQ_URIS` / `BALLOT_RABBITMQ_URI` | vacío → no publica ni consume | Lista de URLs AMQP (coma) o una sola. Sin ella no hay `votes.cast` ni se leen `election.events` (ver `docs/election-events.md`) |
 
 ## Local
 

@@ -53,3 +53,11 @@ def test_required_tls_rejects_incomplete_certificate_material():
         Settings(tls_required=True)
     assert normalize_database_url("postgres://u:p@h/db") == "postgresql+psycopg://u:p@h/db"
     assert normalize_database_url("sqlite://") == "sqlite://"
+
+
+def test_amqp_uris_plural_and_singular_fallback():
+    plural = Settings(rabbitmq_uris=" amqp://a:5672 , amqp://b:5672 ,, ")
+    assert plural.amqp_uris == ["amqp://a:5672", "amqp://b:5672"]
+
+    legacy = Settings(rabbitmq_uris="", rabbitmq_uri="amqp://legacy:5672")
+    assert legacy.amqp_uris == ["amqp://legacy:5672"]

@@ -49,7 +49,7 @@ function createConsumer(
   name: string,
   exchangeBindings: { exchange: string; routingKeys: string[] }[],
 ): RabbitConsumer<ReturnType<typeof decodeEvent>> {
-  return new RabbitConsumer(config.rabbitUrl, {
+  return new RabbitConsumer(config.rabbitUrls, {
     queue: `notifications.${name}`,
     deadLetterExchange: `notifications.${name}.dlx`,
     bindings: exchangeBindings.flatMap(({ exchange, routingKeys }) =>

@@ -32,7 +32,8 @@ pnpm typecheck   # tsc --noEmit
 
 `pnpm start` requiere Redis con TLS mutuo y RabbitMQ disponibles; configura
 `GATEWAY_REDIS_URL`, `GATEWAY_REDIS_TLS_CA_FILE`, `GATEWAY_REDIS_TLS_CERT_FILE`,
-`GATEWAY_REDIS_TLS_KEY_FILE` y `GATEWAY_RABBITMQ_URL`, además de los upstreams.
+`GATEWAY_REDIS_TLS_KEY_FILE` y `GATEWAY_RABBITMQ_URL` (o
+`GATEWAY_RABBITMQ_URIS` con una lista separada por comas), además de los upstreams.
 
 ## Catálogo de endpoints (CR-01)
 
@@ -249,7 +250,7 @@ pasar una petición que esos controles rechazarían (responde `401`/`403` como s
 | `GATEWAY_REDIS_URL` | — | URL `rediss://` obligatoria en el proceso Gateway |
 | `GATEWAY_REDIS_TLS_CA_FILE` | — | CA que valida el certificado TLS de Redis |
 | `GATEWAY_REDIS_TLS_CERT_FILE` · `_KEY_FILE` | — | Certificado/clave cliente para mTLS con Redis |
-| `GATEWAY_RABBITMQ_URL` | — | URL AMQP del consumidor de eventos de invalidación |
+| `GATEWAY_RABBITMQ_URIS` / `GATEWAY_RABBITMQ_URL` | — | URLs AMQP del consumidor de invalidación; varias separadas por comas, con la singular como respaldo |
 | `GATEWAY_READ_CACHE_TTL_MS` | `30000` | TTL de respaldo de lecturas cacheables |
 | `GATEWAY_READ_CACHE_MAX_BYTES` | `262144` | Tamaño máximo del cuerpo JSON cacheado |
 | `GATEWAY_TRUST_FORWARDED_FOR` | `false` | Usar `X-Forwarded-For` como IP del cliente |

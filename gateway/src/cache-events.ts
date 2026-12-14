@@ -54,25 +54,27 @@ export function decodeCacheEvent(routingKey: string, body: Buffer): CacheEvent {
 }
 
 export class CacheEventConsumer {
-  readonly #url: string;
+  readonly #urls: string[];
   readonly #queue: string;
   readonly #deadLetterExchange: string;
   readonly #invalidator: CacheInvalidator;
   readonly #log: (entry: Record<string, unknown>) => void;
   #stopped = false;
   #connected = false;
+  #urlIndex = 0;
   #connection: Awaited<ReturnType<typeof amqp.connect>> | undefined;
   #task: Promise<void> | undefined;
   #wakeSleep: (() => void) | undefined;
 
   constructor(
-    url: string,
+    urls: string[],
     invalidator: CacheInvalidator,
     log: (entry: Record<string, unknown>) => void,
     queue = "gateway.cache-invalidation",
     deadLetterExchange = "gateway.cache-invalidation.dlx",
   ) {
-    this.#url = url;
+    if (urls.length === 0) throw new Error("rabbitmq: no AMQP URL configured");
+    this.#urls = urls;
     this.#invalidator = invalidator;
     this.#log = log;
     this.#queue = queue;
@@ -97,13 +99,14 @@ export class CacheEventConsumer {
   }
 
   async #run(): Promise<void> {
-    let delayMs = 1000;
+    let delayMs = 500;
     while (!this.#stopped) {
       try {
-        await this.#consumeConnection();
-        delayMs = 1000;
+        await this.#consumeConnection(this.#urls[this.#urlIndex % this.#urls.length]!);
+        delayMs = 500;
       } catch (error) {
         this.#log({ level: "warn", message: "RabbitMQ cache consumer disconnected", error: String(error) });
+        this.#urlIndex += 1;
       } finally {
         this.#connected = false;
         const connection = this.#connection;
@@ -112,23 +115,29 @@ export class CacheEventConsumer {
       }
       if (!this.#stopped) {
         await this.#sleep(delayMs);
-        delayMs = Math.min(delayMs * 2, 30_000);
+        delayMs = Math.min(delayMs * 2, 5_000);
       }
     }
   }
 
-  async #consumeConnection(): Promise<void> {
-    const connection = await amqp.connect(this.#url);
+  async #consumeConnection(url: string): Promise<void> {
+    const connection = await amqp.connect(url);
     this.#connection = connection;
     const channel = await connection.createChannel();
     await channel.assertExchange("election.events", "topic", { durable: true });
     await channel.assertExchange("tally.events", "topic", { durable: true });
     await channel.assertExchange(this.#deadLetterExchange, "fanout", { durable: true });
-    await channel.assertQueue(`${this.#queue}.dlq`, { durable: true });
+    await channel.assertQueue(`${this.#queue}.dlq`, {
+      durable: true,
+      arguments: { "x-queue-type": "quorum" },
+    });
     await channel.bindQueue(`${this.#queue}.dlq`, this.#deadLetterExchange, "");
     await channel.assertQueue(this.#queue, {
       durable: true,
-      arguments: { "x-dead-letter-exchange": this.#deadLetterExchange },
+      arguments: {
+        "x-dead-letter-exchange": this.#deadLetterExchange,
+        "x-queue-type": "quorum",
+      },
     });
     await channel.bindQueue(this.#queue, "election.events", "election.*");
     await channel.bindQueue(this.#queue, "tally.events", "tally.completed");

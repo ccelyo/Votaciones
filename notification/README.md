@@ -36,7 +36,8 @@ pnpm test
 pnpm dev
 ```
 
-Variables requeridas: `MONGO_URL` y `RABBIT_URL`. El endpoint
+Variables requeridas: `MONGO_URL` y `RABBIT_URL` (o `NOTIFICATION_RABBITMQ_URIS`
+con una lista separada por comas para el clúster). El endpoint
 `GET /v1/notifications?recipientId=<id>&limit=50` consulta el historial.
 Los eventos sin destinatario explícito se guardan con `recipientId=broadcast`.
 
