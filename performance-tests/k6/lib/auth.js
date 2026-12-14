@@ -48,13 +48,13 @@ export function mintTokens() {
   // Pre-vuelo: cada token debe dar 200 en el endpoint probado y el limitador
   // de tasa del Gateway debe estar desactivado (RateLimit-Limit: 0).
   for (const token of tokens) {
-    const res = http.get(`${cfg.baseUrl}/api/auth/me`, {
+    const res = http.get(`${cfg.baseUrl}${cfg.targetPath}`, {
       headers: { Authorization: `Bearer ${token}` },
       tags: { phase: 'setup' },
       timeout: '30s',
     });
     if (res.status !== 200) {
-      throw new Error(`pre-vuelo: GET /api/auth/me devolvió HTTP ${res.status}`);
+      throw new Error(`pre-vuelo: GET ${cfg.targetPath} devolvió HTTP ${res.status}`);
     }
     if (header(res, 'RateLimit-Limit') !== '0') {
       throw new Error(

@@ -4,7 +4,10 @@ import type { AddressInfo } from "node:net";
 import { after, before, beforeEach, describe, test } from "node:test";
 
 import { createGateway, type GatewayDeps } from "../src/app.ts";
+import { type CachedResponse, type ReadCache } from "../src/cache.ts";
 import { type GatewayConfig, loadConfig } from "../src/config.ts";
+import { RateLimiter, type RateLimitCounter } from "../src/rateLimit.ts";
+import type { CacheNamespace } from "../src/routes.ts";
 import { identityClaims, jwks, newKey, signHs256WithPublicKey, signRs256 } from "./keys.ts";
 
 const KEY = newKey("identity-k1");
@@ -29,6 +32,53 @@ let upstream: Server;
 let upstreamUrl: string;
 let slowDelayMs = 0;
 let nextResponse: FakeResponse | undefined;
+let setCookieOnResponse = false;
+
+class TestRateLimitCounter implements RateLimitCounter {
+  readonly #counts = new Map<string, { count: number; expiresAt: number }>();
+
+  async increment(key: string, windowMs: number): Promise<{ count: number; ttlMs: number }> {
+    const now = Date.now();
+    const current = this.#counts.get(key);
+    const entry = !current || current.expiresAt <= now
+      ? { count: 1, expiresAt: now + windowMs }
+      : { ...current, count: current.count + 1 };
+    this.#counts.set(key, entry);
+    return { count: entry.count, ttlMs: entry.expiresAt - now };
+  }
+}
+
+class TestReadCache implements ReadCache {
+  readonly #entries = new Map<string, CachedResponse>();
+  readonly #versions: Record<"global" | CacheNamespace, number> = {
+    global: 0,
+    elections: 0,
+    tally: 0,
+  };
+
+  get size(): number {
+    return this.#entries.size;
+  }
+
+  async getVersions(namespaces: readonly CacheNamespace[]): Promise<Record<string, string>> {
+    const names = new Set(["global", ...namespaces]);
+    return Object.fromEntries(
+      [...names].map((name) => [name, String(this.#versions[name as "global" | CacheNamespace])]),
+    );
+  }
+
+  async get(key: string): Promise<CachedResponse | undefined> {
+    return this.#entries.get(key);
+  }
+
+  async set(key: string, response: CachedResponse): Promise<void> {
+    this.#entries.set(key, response);
+  }
+
+  invalidate(namespace: CacheNamespace): void {
+    this.#versions[namespace] += 1;
+  }
+}
 
 before(async () => {
   upstream = createServer(async (req, res) => {
@@ -48,7 +98,7 @@ before(async () => {
       return;
     }
     res.setHeader("Content-Type", "application/json");
-    res.setHeader("Set-Cookie", "upstream=1");
+    if (setCookieOnResponse) res.setHeader("Set-Cookie", "upstream=1");
     res.end(JSON.stringify({ ok: true }));
   });
   await new Promise<void>((resolve) => upstream.listen(0, "127.0.0.1", resolve));
@@ -78,6 +128,7 @@ beforeEach(() => {
   recorded = [];
   slowDelayMs = 0;
   nextResponse = undefined;
+  setCookieOnResponse = false;
 });
 
 let logs: Record<string, unknown>[] = [];
@@ -98,7 +149,11 @@ async function startGateway(
     GATEWAY_SESSION_CHECK: "off",
     ...env,
   });
-  const gateway = createGateway(config, { log: (entry) => logs.push(entry), ...deps });
+  const gateway = createGateway(config, {
+    log: (entry) => logs.push(entry),
+    rateLimiter: new RateLimiter(config.rateLimits, new TestRateLimitCounter()),
+    ...deps,
+  });
   const server = createServer((req, res) => void gateway.handle(req, res));
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   return {
@@ -108,6 +163,7 @@ async function startGateway(
 }
 
 const voterToken = signRs256(identityClaims({ sub: "42", role: "voter" }), KEY);
+const otherVoterToken = signRs256(identityClaims({ sub: "43", role: "voter" }), KEY);
 const adminToken = signRs256(identityClaims({ sub: "1", role: "admin", username: "admin" }), KEY);
 
 describe("modo jwt", () => {
@@ -242,6 +298,7 @@ describe("modo jwt", () => {
   });
 
   test("no reenvía las cookies que fija el servicio", async () => {
+    setCookieOnResponse = true;
     const response = await fetch(`${gw.url}/api/elections/open`);
     assert.equal(response.headers.get("set-cookie"), null);
     assert.equal(response.headers.get("content-type"), "application/json");
@@ -307,6 +364,121 @@ describe("modo passthrough", () => {
   });
 });
 
+describe("cache-aside", () => {
+  test("sirve un hit y vuelve a consultar tras invalidar el namespace", async () => {
+    const cache = new TestReadCache();
+    const gw = await startGateway({ GATEWAY_JWKS_URL: jwksUrl }, { readCache: cache });
+    try {
+      const path = `${gw.url}/api/elections/open`;
+      assert.equal((await fetch(path)).status, 200);
+      assert.equal((await fetch(path)).status, 200);
+      assert.equal(recorded.length, 1);
+      assert.equal(cache.size, 1);
+
+      cache.invalidate("elections");
+      assert.equal((await fetch(path)).status, 200);
+      assert.equal(recorded.length, 2);
+    } finally {
+      gw.close();
+    }
+  });
+
+  test("autentica antes del hit y aísla respuestas por usuario", async () => {
+    const cache = new TestReadCache();
+    const gw = await startGateway({ GATEWAY_JWKS_URL: jwksUrl }, { readCache: cache });
+    try {
+      const path = `${gw.url}/api/tally/elections/12`;
+      const first = await fetch(path, { headers: { Authorization: `Bearer ${voterToken}` } });
+      assert.equal(first.status, 200);
+      assert.equal((await fetch(path, { headers: { Authorization: `Bearer ${voterToken}` } })).status, 200);
+      assert.equal((await fetch(path, { headers: { Authorization: `Bearer ${otherVoterToken}` } })).status, 200);
+      assert.equal((await fetch(path)).status, 401);
+      assert.equal(recorded.length, 2);
+      assert.equal(cache.size, 2);
+    } finally {
+      gw.close();
+    }
+  });
+
+  test("evita usar o guardar entradas cuando el consumidor de invalidación está desconectado", async () => {
+    const cache = new TestReadCache();
+    const gw = await startGateway(
+      { GATEWAY_JWKS_URL: jwksUrl },
+      { readCache: cache, cacheEventsConnected: () => false },
+    );
+    try {
+      const path = `${gw.url}/api/elections/open`;
+      assert.equal((await fetch(path)).status, 200);
+      assert.equal((await fetch(path)).status, 200);
+      assert.equal(recorded.length, 2);
+      assert.equal(cache.size, 0);
+    } finally {
+      gw.close();
+    }
+  });
+
+  test("no cachea respuestas que indican Cache-Control: no-store", async () => {
+    const cache = new TestReadCache();
+    const gw = await startGateway({ GATEWAY_JWKS_URL: jwksUrl }, { readCache: cache });
+    nextResponse = {
+      status: 200,
+      body: JSON.stringify({ ok: true }),
+      headers: { "content-type": "application/json", "cache-control": "no-store" },
+    };
+    try {
+      const path = `${gw.url}/api/elections/open`;
+      assert.equal((await fetch(path)).status, 200);
+      assert.equal((await fetch(path)).status, 200);
+      assert.equal(recorded.length, 2);
+      assert.equal(cache.size, 0);
+    } finally {
+      gw.close();
+    }
+  });
+
+  test("cachea respuestas con Vary: Origin sin mezclar las cabeceras CORS", async () => {
+    const cache = new TestReadCache();
+    const gw = await startGateway({ GATEWAY_JWKS_URL: jwksUrl }, { readCache: cache });
+    nextResponse = {
+      status: 200,
+      body: JSON.stringify({ ok: true }),
+      headers: { "content-type": "application/json", vary: "Origin" },
+    };
+    try {
+      const path = `${gw.url}/api/elections/open`;
+      const allowed = await fetch(path, { headers: { Origin: "http://localhost:3000" } });
+      assert.equal(allowed.headers.get("access-control-allow-origin"), "http://localhost:3000");
+      const other = await fetch(path, { headers: { Origin: "https://malicioso.example" } });
+      assert.equal(other.headers.get("access-control-allow-origin"), null);
+      assert.equal(other.headers.get("vary"), "Origin");
+      assert.equal(recorded.length, 1);
+    } finally {
+      gw.close();
+    }
+  });
+
+  test("un fallo de Redis al leer la caché solo omite la caché", async () => {
+    const unavailableCache: ReadCache = {
+      async getVersions() {
+        throw new Error("Redis unavailable");
+      },
+      async get() {
+        return undefined;
+      },
+      async set() {},
+    };
+    const gw = await startGateway({ GATEWAY_JWKS_URL: jwksUrl }, { readCache: unavailableCache });
+    try {
+      const path = `${gw.url}/api/elections/open`;
+      assert.equal((await fetch(path)).status, 200);
+      assert.equal(recorded.length, 1);
+      assert.ok(logs.some((entry) => entry.message === "read cache unavailable; forwarding to upstream"));
+    } finally {
+      gw.close();
+    }
+  });
+});
+
 describe("protecciones", () => {
   test("limita la tasa de intentos de inicio de sesión", async () => {
     const gw = await startGateway({ GATEWAY_RATE_LIMIT_LOGIN: "2" });
@@ -319,6 +491,40 @@ describe("protecciones", () => {
       assert.ok(Number(blocked.headers.get("retry-after")) > 0);
       // Las demás cuotas no se ven afectadas.
       assert.equal((await fetch(`${gw.url}/api/elections/open`)).status, 200);
+    } finally {
+      gw.close();
+    }
+  });
+
+  test("comparte el contador de rate limit entre instancias del Gateway", async () => {
+    const counter = new TestRateLimitCounter();
+    const rateLimiter = new RateLimiter({ login: 1, default: 300, ballot: 600 }, counter);
+    const sharedDeps = { rateLimiter };
+    const first = await startGateway({ GATEWAY_RATE_LIMIT_LOGIN: "1" }, sharedDeps);
+    const second = await startGateway({ GATEWAY_RATE_LIMIT_LOGIN: "1" }, sharedDeps);
+    try {
+      const login = (url: string) => fetch(`${url}/api/auth/login`, { method: "POST", body: "{}" });
+      assert.equal((await login(first.url)).status, 200);
+      assert.equal((await login(second.url)).status, 429);
+    } finally {
+      first.close();
+      second.close();
+    }
+  });
+
+  test("responde 503 y no reenvía si Redis no puede aplicar el límite", async () => {
+    const failedCounter: RateLimitCounter = {
+      async increment() {
+        throw new Error("Redis unavailable");
+      },
+    };
+    const rateLimiter = new RateLimiter({ login: 20, default: 300, ballot: 600 }, failedCounter);
+    const gw = await startGateway({}, { rateLimiter });
+    try {
+      const response = await fetch(`${gw.url}/api/elections/open`);
+      assert.equal(response.status, 503);
+      assert.equal(((await response.json()) as { error: { code: string } }).error.code, "rate_limit_unavailable");
+      assert.equal(recorded.length, 0);
     } finally {
       gw.close();
     }
@@ -413,6 +619,21 @@ test("la configuración segura exige material mTLS y upstreams HTTPS", () => {
         GATEWAY_BALLOT_URL: "http://ballot:8080",
       }),
     /must use https/,
+  );
+});
+
+test("Redis exige rediss y certificados mTLS", () => {
+  assert.throws(() => loadConfig({ GATEWAY_REDIS_URL: "redis://redis:6379" }), /rediss/);
+  assert.throws(() => loadConfig({ GATEWAY_REDIS_URL: "rediss://redis:6379" }), /TLS_CA_FILE/);
+  assert.throws(
+    () => loadConfig({
+      GATEWAY_REDIS_URL: "rediss://redis:6379",
+      GATEWAY_REDIS_TLS_CA_FILE: "/ca.crt",
+      GATEWAY_REDIS_TLS_CERT_FILE: "/client.crt",
+      GATEWAY_REDIS_TLS_KEY_FILE: "/client.key",
+      GATEWAY_RABBITMQ_URL: "http://rabbitmq",
+    }),
+    /GATEWAY_RABBITMQ_URL/,
   );
 });
 

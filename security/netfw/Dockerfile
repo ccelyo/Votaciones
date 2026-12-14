@@ -5,5 +5,5 @@
 FROM alpine:3.20
 RUN apk add --no-cache iptables ip6tables tcpdump curl netcat-openbsd openssl nmap
 COPY acl.sh /acl.sh
-RUN chmod +x /acl.sh
+RUN sed -i 's/\r$//' /acl.sh && chmod +x /acl.sh
 ENTRYPOINT ["/acl.sh"]

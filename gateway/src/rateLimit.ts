@@ -1,4 +1,6 @@
-// Límite de tasa en memoria con ventana fija por cliente y cuota.
+// Límite de tasa compartido con ventana fija por cliente y cuota.
+
+import { createHash } from "node:crypto";
 
 import type { RateTier } from "./routes.ts";
 
@@ -11,40 +13,32 @@ export interface RateDecision {
   resetSeconds: number;
 }
 
+export interface RateLimitCounter {
+  increment(key: string, windowMs: number): Promise<{ count: number; ttlMs: number }>;
+}
+
 const WINDOW_MS = 60_000;
 
 export class RateLimiter {
   readonly #limits: RateLimits;
-  readonly #now: () => number;
-  readonly #windows = new Map<string, { start: number; count: number }>();
+  readonly #counter: RateLimitCounter;
 
-  constructor(limits: RateLimits, now: () => number = Date.now) {
+  constructor(limits: RateLimits, counter: RateLimitCounter) {
     this.#limits = limits;
-    this.#now = now;
+    this.#counter = counter;
   }
 
-  check(tier: RateTier, clientKey: string): RateDecision {
+  async check(tier: RateTier, clientKey: string): Promise<RateDecision> {
     const limit = this.#limits[tier];
-    const now = this.#now();
-    const key = `${tier}:${clientKey}`;
-    let window = this.#windows.get(key);
-    if (!window || now - window.start >= WINDOW_MS) {
-      window = { start: now, count: 0 };
-      this.#windows.set(key, window);
-      if (this.#windows.size > 10_000) this.#evict(now);
-    }
-    window.count++;
-    return {
-      allowed: limit <= 0 || window.count <= limit,
-      limit,
-      remaining: Math.max(0, limit - window.count),
-      resetSeconds: Math.ceil((window.start + WINDOW_MS - now) / 1000),
-    };
-  }
+    if (limit <= 0) return { allowed: true, limit, remaining: 0, resetSeconds: 0 };
 
-  #evict(now: number): void {
-    for (const [key, window] of this.#windows) {
-      if (now - window.start >= WINDOW_MS) this.#windows.delete(key);
-    }
+    const clientHash = createHash("sha256").update(clientKey).digest("hex");
+    const { count, ttlMs } = await this.#counter.increment(`${tier}:${clientHash}`, WINDOW_MS);
+    return {
+      allowed: count <= limit,
+      limit,
+      remaining: Math.max(0, limit - count),
+      resetSeconds: Math.ceil(Math.max(0, ttlMs) / 1000),
+    };
   }
 }
