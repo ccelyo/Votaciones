@@ -236,7 +236,7 @@ Todo va en **base64url sin relleno**, no base64 estándar (`btoa`).
 | `IDENTITY_CENSUS_DATABASE_URL` | = base de Identity | PostgreSQL de Census (en Docker: `postgres-census`) |
 | `IDENTITY_BLIND_SIGNATURE_URL` | `http://127.0.0.1:8100` | Servicio Blind Signature |
 | `IDENTITY_BLIND_SIGNATURE_API_KEY` | vacío | Secreto compartido opcional (`X-Internal-Token`) |
-| `DATABASE_URL` o `IDENTITY_DATABASE_URL` | `postgresql+psycopg://user:password@localhost:5432/votaciones` | PostgreSQL. Acepta el formato `postgresql://` de `.env.example` |
+| `DATABASE_URL` o `IDENTITY_DATABASE_URL` | `postgresql+psycopg://user:password@localhost:5432/votaciones` | PostgreSQL. Acepta el formato `postgresql://` de `.env.example`. Para el Warm Spare del Prototipo 4 se listan varios nodos: `postgresql://u:p@/db?host=postgres:5432&host=postgres-replica:5432&target_session_attrs=read-write` (libpq usa el que acepta escrituras; ver `docs/p4-replication/`) |
 | `IDENTITY_AUTO_CREATE_TABLES` | `false` | Crea tablas al arrancar (solo desarrollo; la fuente es `schema.sql`) |
 | `IDENTITY_BALLOT_GRPC_ADDR` | `127.0.0.1:9091` | Listener gRPC interno de `ballot` |
 | `IDENTITY_BALLOT_GRPC_TIMEOUT_SECONDS` | `5` | Deadline por llamada |
