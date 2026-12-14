@@ -1,0 +1,25 @@
+POST /api/auth/login -> 200
+POST /api/auth/login/mfa -> 200
+POST /api/auth/login -> 200
+POST /api/auth/login/mfa -> 200
+GET /api/auth/me -> 200
+POST /api/elections -> 201
+{'election_id': '3', 'status': 'open'}
+POST /api/identity/elections/3/voters -> 201
+(201, {'user_id': 14, 'election_id': '3', 'is_eligible': True, 'has_voted': False})
+GET /api/ballots/elections/3/parameters -> 200
+POST /api/identity/tokens/blind -> 200
+{'kid': '1ce59f9f06c5c587', 'variant': 'RSABSSA-SHA384-PSS-Randomized'}
+POST /api/ballots -> 201
+(201, {'election_id': '3', 'ballot_hash': 'J_-QaoC6-rM01ALRXp6SY9pZ9JuX1GCMiUy6ojxbGs4', 'receipt': 'eyJ2IjoxLCJlbGVjdGlvbl9pZCI6IjMiLCJiYWxsb3RfaGFzaCI6IkpfLVFhb0M2LXJNMDFBTFJYcDZTWTlwWjlKdVgxR0NNaVV5Nm9qeGJHczQiLCJzaWduYXR1cmUiOiIxaS1lU2lBSkdaSkNGTEhJN1c1V3RhN1hKTGZ2akV0UFFCTVpTLXlnUkFsZUxFSHY5cUFIMFpIeUJCcEYtM05ZcEQ5NzBYb09PWnktdFZUOW9BREpDZyJ9', 'replayed': False})
+POST /api/ballots -> 200
+replay: 200
+POST /api/elections/3/close -> 200
+200
+POST /api/tally/elections/3 -> 200
+(200, {'election_id': '3', 'total_ballots': 1, 'invalid_ballots': 0, 'results': [{'option': 'candidata-1', 'votes': 1}, {'option': 'candidato-2', 'votes': 0}, {'option': 'voto-en-blanco', 'votes': 0}], 'tallied_at': '2026-12-14T01:22:05.522403677Z', 'event_id': 'e3b53f5d-5eb4-5c14-8b79-5b8e282f6a35', 'reused': False})
+POST /api/tally/elections/3 -> 200
+(200, {'election_id': '3', 'total_ballots': 1, 'invalid_ballots': 0, 'results': [{'option': 'candidata-1', 'votes': 1}, {'option': 'candidato-2', 'votes': 0}, {'option': 'voto-en-blanco', 'votes': 0}], 'tallied_at': '2026-12-14T01:22:05.522403677Z', 'event_id': 'e3b53f5d-5eb4-5c14-8b79-5b8e282f6a35', 'reused': True})
+GET /api/tally/elections/3 -> 200
+(200, {'election_id': '3', 'total_ballots': 1, 'invalid_ballots': 0, 'results': [{'option': 'candidata-1', 'votes': 1}, {'option': 'candidato-2', 'votes': 0}, {'option': 'voto-en-blanco', 'votes': 0}], 'tallied_at': '2026-12-14T01:22:05.522403677Z', 'event_id': 'e3b53f5d-5eb4-5c14-8b79-5b8e282f6a35', 'reused': False})
+ELECTION_ID 3

@@ -1,0 +1,10 @@
+etiqueta: off-3s
+fecha_utc: 2026-12-14T00:16:57Z
+commit: bbc0dd5
+carga: 60 peticiones GET /api/analytics/summary, concurrencia 6, timeout del cliente 120s
+falla: docker compose pause analytics (servicio colgado)
+credencial: votante1 (un solo token para toda la corrida)
+gateway-1: CB=off UPSTREAM_TIMEOUT_MS=3000 CB_READ_TIMEOUT_MS=3000 CB_READ_RETRIES=0 CB_FAILURE_THRESHOLD=5 CB_OPEN_MS=10000 (healthy)
+gateway-2: CB=off UPSTREAM_TIMEOUT_MS=3000 CB_READ_TIMEOUT_MS=3000 CB_READ_RETRIES=0 CB_FAILURE_THRESHOLD=5 CB_OPEN_MS=10000 (healthy)
+gateway-3: CB=off UPSTREAM_TIMEOUT_MS=3000 CB_READ_TIMEOUT_MS=3000 CB_READ_RETRIES=0 CB_FAILURE_THRESHOLD=5 CB_OPEN_MS=10000 (healthy)
+analytics: running · waf: healthy

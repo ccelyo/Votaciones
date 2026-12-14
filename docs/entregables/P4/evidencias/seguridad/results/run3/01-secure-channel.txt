@@ -1,0 +1,87 @@
+Secure Channel · 2026-12-14T01:36:29Z · commit 0f07aaf
+1. Cliente -> WAF (puertos publicados)
+  [OK]    localhost:8088: TLSv1.3, certificado verificado con la CA local (Verify return code: 0)
+  [OK]    localhost:3000: TLSv1.3, certificado verificado con la CA local (Verify return code: 0)
+  [OK]    localhost:8088 acepta TLS 1.2 (mínimo configurado)
+  [OK]    localhost:8088 rechaza TLS 1.1 (alert protocol version
+alert number )
+  [OK]    HTTP plano a localhost:8088 → 400 (no se sirve sin TLS)
+  [OK]    sin confiar en la CA local, el cliente no acepta el certificado del WAF (curl exit 60)
+2. WAF -> Gateway (mTLS; el Gateway solo admite los SAN waf, platform y gateway)
+  [OK]    waf -> gateway con certificado de cliente del WAF → HTTP 200
+  [OK]    waf -> gateway SIN certificado de cliente → rechazado (sin respuesta HTTP, curl exit 56)
+  [OK]    waf -> gateway por HTTP plano → rechazado (curl exit 52)
+  [OK]    waf -> gateway sin confiar en la CA → certificado no verificado (curl exit 60)
+  [OK]    waf -> gateway con un certificado válido de OTRO servicio (ballot, firmado por la CA) → rechazado (sin respuesta HTTP, curl exit 56)
+  [OK]    waf -> gateway-1 con certificado de cliente del WAF → HTTP 200
+  [OK]    waf -> gateway-1 SIN certificado de cliente → rechazado (sin respuesta HTTP, curl exit 56)
+  [OK]    waf -> gateway-1 por HTTP plano → rechazado (curl exit 52)
+  [OK]    waf -> gateway-1 sin confiar en la CA → certificado no verificado (curl exit 60)
+  [OK]    waf -> gateway-1 con un certificado válido de OTRO servicio (ballot, firmado por la CA) → rechazado (sin respuesta HTTP, curl exit 56)
+  [OK]    waf -> gateway-2 con certificado de cliente del WAF → HTTP 200
+  [OK]    waf -> gateway-2 SIN certificado de cliente → rechazado (sin respuesta HTTP, curl exit 56)
+  [OK]    waf -> gateway-2 por HTTP plano → rechazado (curl exit 52)
+  [OK]    waf -> gateway-2 sin confiar en la CA → certificado no verificado (curl exit 60)
+  [OK]    waf -> gateway-2 con un certificado válido de OTRO servicio (ballot, firmado por la CA) → rechazado (sin respuesta HTTP, curl exit 56)
+  [OK]    waf -> gateway-3 con certificado de cliente del WAF → HTTP 200
+  [OK]    waf -> gateway-3 SIN certificado de cliente → rechazado (sin respuesta HTTP, curl exit 56)
+  [OK]    waf -> gateway-3 por HTTP plano → rechazado (curl exit 52)
+  [OK]    waf -> gateway-3 sin confiar en la CA → certificado no verificado (curl exit 60)
+  [OK]    waf -> gateway-3 con un certificado válido de OTRO servicio (ballot, firmado por la CA) → rechazado (sin respuesta HTTP, curl exit 56)
+  [OK]    platform -> gateway con certificado de Platform → HTTP 200
+3. WAF -> Platform (mTLS)
+  [OK]    waf -> platform con certificado de cliente → HTTP 200
+  [OK]    waf -> platform SIN certificado de cliente → rechazado (sin respuesta HTTP, curl exit 56)
+4. Gateway -> servicios internos (mTLS desde gateway-1)
+  [OK]    gateway-1 -> https://identity:8000/health con certificado del Gateway → HTTP 200
+  [OK]    gateway-1 -> https://identity:8000/health SIN certificado de cliente → rechazado (sin respuesta HTTP, curl exit 56)
+  [OK]    gateway-1 -> https://identity-1:8000/health con certificado del Gateway → HTTP 200
+  [OK]    gateway-1 -> https://identity-1:8000/health SIN certificado de cliente → rechazado (sin respuesta HTTP, curl exit 56)
+  [OK]    gateway-1 -> https://identity-2:8000/health con certificado del Gateway → HTTP 200
+  [OK]    gateway-1 -> https://identity-2:8000/health SIN certificado de cliente → rechazado (sin respuesta HTTP, curl exit 56)
+  [OK]    gateway-1 -> https://identity-3:8000/health con certificado del Gateway → HTTP 200
+  [OK]    gateway-1 -> https://identity-3:8000/health SIN certificado de cliente → rechazado (sin respuesta HTTP, curl exit 56)
+  [OK]    gateway-1 -> https://ballot:8080/healthz con certificado del Gateway → HTTP 200
+  [OK]    gateway-1 -> https://ballot:8080/healthz SIN certificado de cliente → rechazado (sin respuesta HTTP, curl exit 56)
+  [OK]    gateway-1 -> https://tally:8092/healthz con certificado del Gateway → HTTP 200
+  [OK]    gateway-1 -> https://tally:8092/healthz SIN certificado de cliente → rechazado (sin respuesta HTTP, curl exit 56)
+  [OK]    gateway-1 -> https://analytics:8090/healthz con certificado del Gateway → HTTP 200
+  [OK]    gateway-1 -> https://analytics:8090/healthz SIN certificado de cliente → rechazado (sin respuesta HTTP, curl exit 56)
+  [OK]    gateway-1 -> https://notification:3000/healthz con certificado del Gateway → HTTP 200
+  [OK]    gateway-1 -> https://notification:3000/healthz SIN certificado de cliente → rechazado (sin respuesta HTTP, curl exit 56)
+  [OK]    gateway-1 -> https://interop-adapter:8000/health con certificado del Gateway → HTTP 200
+  [OK]    gateway-1 -> https://interop-adapter:8000/health SIN certificado de cliente → rechazado (sin respuesta HTTP, curl exit 56)
+5. Canal entre réplicas del Gateway (gw-peer-net)
+  [OK]    gateway-2 -> gateway-3-peer con certificado del Gateway (identidad verificada como 'gateway') → 200
+  [OK]    gateway-2 -> gateway-3-peer SIN certificado de cliente → rechazado (sin respuesta HTTP, curl exit 56)
+  [OK]    aviso de invalidación de otra réplica (certificado DNS:gateway) → 204
+  [OK]    el mismo aviso con el certificado del WAF → 404 (solo lo acepta otra réplica)
+6. interop-adapter -> soap-registry e identity (mTLS)
+  [OK]    interop-adapter -> soap-registry (WSDL) con certificado del adaptador → HTTP 200
+  [OK]    interop-adapter -> soap-registry SIN certificado de cliente → rechazado (sin respuesta HTTP, curl exit 56)
+  [OK]    interop-adapter -> identity con certificado del adaptador → HTTP 200
+7. Certificados de desarrollo
+  [OK]    SAN de gateway incluye el nombre lógico y las 3 réplicas:DNS:gateway, DNS:gateway-1, DNS:gateway-2, DNS:gateway-3, DNS:localhost, IP Address:127.0.0.1
+  [OK]    SAN de identity incluye el nombre lógico y las 3 réplicas:DNS:identity, DNS:identity-1, DNS:identity-2, DNS:identity-3, DNS:localhost, IP Address:127.0.0.1
+  [OK]    analytics: firmado por la CA local y vigente por más de 30 días
+  [OK]    ballot: firmado por la CA local y vigente por más de 30 días
+  [OK]    consul: firmado por la CA local y vigente por más de 30 días
+  [OK]    election: firmado por la CA local y vigente por más de 30 días
+  [OK]    gateway: firmado por la CA local y vigente por más de 30 días
+  [OK]    identity: firmado por la CA local y vigente por más de 30 días
+  [OK]    interop-adapter: firmado por la CA local y vigente por más de 30 días
+  [OK]    lb-gateway: firmado por la CA local y vigente por más de 30 días
+  [OK]    lb-identity: firmado por la CA local y vigente por más de 30 días
+  [OK]    notification: firmado por la CA local y vigente por más de 30 días
+  [OK]    platform: firmado por la CA local y vigente por más de 30 días
+  [OK]    postgres-replica: firmado por la CA local y vigente por más de 30 días
+  [OK]    rabbitmq: firmado por la CA local y vigente por más de 30 días
+  [OK]    redis: firmado por la CA local y vigente por más de 30 días
+  [OK]    soap-registry: firmado por la CA local y vigente por más de 30 días
+  [OK]    tally: firmado por la CA local y vigente por más de 30 días
+  [OK]    waf: firmado por la CA local y vigente por más de 30 días
+  [OK]    solo dev-certificates monta la llave privada de la CA (.dev-certs completo); los servicios montan solo su carpeta
+8. Identity -> Ballot (gRPC con mTLS)
+  [NO EJECUTADO] no se sondea con curl (gRPC); lo cubre el flujo E2E de voto (docs/demo/e2e_vote.py), que emite la papeleta por ese canal
+
+Resultado: 74 correctos, 0 fallidos, 1 no ejecutados.

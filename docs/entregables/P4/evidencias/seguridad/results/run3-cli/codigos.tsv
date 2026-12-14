@@ -1,0 +1,4 @@
+paso	escenario	código_salida	duración_s
+02-reverse-proxy-static	2 Reverse Proxy	0	20
+03-reverse-proxy-live	2 Reverse Proxy	0	97
+10-e2e	flujo de voto (gRPC mTLS identity->ballot)	0	3

@@ -1,0 +1,31 @@
+Complemento P4 · 2026-12-14T01:34:48+00:00
+A. Revocación de sesión entre réplicas
+  [OK] token aceptado por las 3 réplicas antes del logout (caché de sesión caliente) — calentar-gateway-1:200 calentar-gateway-1:200 calentar-gateway-2:200 calentar-gateway-2:200 calentar-gateway-3:200 calentar-gateway-3:200
+  [OK] logout por el WAF — HTTP 204
+  [OK] se identifica la réplica que atendió el logout — gateway-2
+  [OK] gateway-1 recibió el aviso de invalidación de gateway-2 — 1 aviso(s) en el log
+  [OK] gateway-3 recibió el aviso de invalidación de gateway-2 — 1 aviso(s) en el log
+  [OK] tras-logout-gateway-1: token revocado rechazado sin llegar al servicio — HTTP 401, log: forwarded=False status=401 réplica=gateway-1
+  [OK] tras-logout-gateway-2: token revocado rechazado sin llegar al servicio — HTTP 401, log: forwarded=False status=401 réplica=gateway-2
+  [OK] tras-logout-gateway-3: token revocado rechazado sin llegar al servicio — HTTP 401, log: forwarded=False status=401 réplica=gateway-3
+  [OK] el mismo token por el WAF tras el logout — HTTP 401
+B. Circuit Breaker abierto y respuestas 401/403
+  analytics reanudado tras 49.1 s
+  [OK] gateway-1: circuito de analytics abierto — 6 petición(es) hasta el 503 rápido; transiciones a open en el log: 1
+  [OK] sin-token-gateway-1: HTTP 401 sin contactar a analytics — HTTP 401 en 0.015 s; log: status=401 forwarded=False attempts=0 circuit=None
+  [OK] token-invalido-gateway-1: HTTP 401 sin contactar a analytics — HTTP 401 en 0.022 s; log: status=401 forwarded=False attempts=0 circuit=None
+  [OK] votante-ruta-admin-gateway-1: HTTP 403 sin contactar a analytics — HTTP 403 en 0.022 s; log: status=403 forwarded=False attempts=0 circuit=None
+  [OK] votante-ruta-usuario-gateway-1: HTTP 503 sin contactar a analytics — HTTP 503 en 0.020 s; log: status=503 forwarded=False attempts=0 circuit=open
+  [OK] gateway-2: circuito de analytics abierto — 6 petición(es) hasta el 503 rápido; transiciones a open en el log: 1
+  [OK] sin-token-gateway-2: HTTP 401 sin contactar a analytics — HTTP 401 en 0.014 s; log: status=401 forwarded=False attempts=0 circuit=None
+  [OK] token-invalido-gateway-2: HTTP 401 sin contactar a analytics — HTTP 401 en 0.024 s; log: status=401 forwarded=False attempts=0 circuit=None
+  [OK] votante-ruta-admin-gateway-2: HTTP 403 sin contactar a analytics — HTTP 403 en 0.021 s; log: status=403 forwarded=False attempts=0 circuit=None
+  [OK] votante-ruta-usuario-gateway-2: HTTP 503 sin contactar a analytics — HTTP 503 en 0.016 s; log: status=503 forwarded=False attempts=0 circuit=open
+  [OK] gateway-3: circuito de analytics abierto — 6 petición(es) hasta el 503 rápido; transiciones a open en el log: 1
+  [OK] sin-token-gateway-3: HTTP 401 sin contactar a analytics — HTTP 401 en 0.015 s; log: status=401 forwarded=False attempts=0 circuit=None
+  [OK] token-invalido-gateway-3: HTTP 401 sin contactar a analytics — HTTP 401 en 0.018 s; log: status=401 forwarded=False attempts=0 circuit=None
+  [OK] votante-ruta-admin-gateway-3: HTTP 403 sin contactar a analytics — HTTP 403 en 0.019 s; log: status=403 forwarded=False attempts=0 circuit=None
+  [OK] votante-ruta-usuario-gateway-3: HTTP 503 sin contactar a analytics — HTTP 503 en 0.022 s; log: status=503 forwarded=False attempts=0 circuit=open
+  [OK] analytics vuelve a responder 200 por el WAF tras reanudarlo — 6.4 s tras la reanudación
+
+Resultado: 25 correctos, 0 fallidos.

@@ -1,0 +1,193 @@
+{
+  "label": "on-3s-noretry",
+  "load_started_epoch": 1797207558.661,
+  "unpause_epoch": 1797207568.847,
+  "load": {
+    "matched_in_logs": 60,
+    "missing_in_logs": 0,
+    "http_attempts_to_service": 18,
+    "forwarded_requests": 18,
+    "circuit_rejections": {
+      "count": 42,
+      "status_503": 42,
+      "attempts_0": 42,
+      "forwarded_false": 42
+    },
+    "per_replica": {
+      "gateway-1": {
+        "requests": 22,
+        "attempts": 5,
+        "status": {
+          "504": 5,
+          "503": 17
+        },
+        "circuit": {
+          "closed": 5,
+          "open": 17
+        }
+      },
+      "gateway-2": {
+        "requests": 19,
+        "attempts": 6,
+        "status": {
+          "504": 6,
+          "503": 13
+        },
+        "circuit": {
+          "closed": 6,
+          "open": 13
+        }
+      },
+      "gateway-3": {
+        "requests": 19,
+        "attempts": 7,
+        "status": {
+          "504": 7,
+          "503": 12
+        },
+        "circuit": {
+          "closed": 7,
+          "open": 12
+        }
+      }
+    }
+  },
+  "recovery": {
+    "matched_in_logs": 120,
+    "missing_in_logs": 0,
+    "http_attempts_to_service": 86,
+    "forwarded_requests": 86,
+    "circuit_rejections": {
+      "count": 34,
+      "status_503": 34,
+      "attempts_0": 34,
+      "forwarded_false": 34
+    },
+    "per_replica": {
+      "gateway-1": {
+        "requests": 40,
+        "attempts": 29,
+        "status": {
+          "503": 11,
+          "200": 29
+        },
+        "circuit": {
+          "open": 11,
+          "half-open": 1,
+          "closed": 28
+        }
+      },
+      "gateway-2": {
+        "requests": 40,
+        "attempts": 28,
+        "status": {
+          "503": 12,
+          "200": 28
+        },
+        "circuit": {
+          "open": 12,
+          "half-open": 1,
+          "closed": 27
+        }
+      },
+      "gateway-3": {
+        "requests": 40,
+        "attempts": 29,
+        "status": {
+          "503": 11,
+          "200": 29
+        },
+        "circuit": {
+          "open": 11,
+          "half-open": 1,
+          "closed": 28
+        }
+      }
+    }
+  },
+  "retries_logged": 0,
+  "transitions": [
+    {
+      "replica": "gateway-1",
+      "from": "closed",
+      "to": "open",
+      "reason": "5 consecutive failures",
+      "t_from_load_start_s": 9.22,
+      "t_from_unpause_s": -0.97
+    },
+    {
+      "replica": "gateway-3",
+      "from": "closed",
+      "to": "open",
+      "reason": "5 consecutive failures",
+      "t_from_load_start_s": 9.2,
+      "t_from_unpause_s": -0.99
+    },
+    {
+      "replica": "gateway-2",
+      "from": "closed",
+      "to": "open",
+      "reason": "5 consecutive failures",
+      "t_from_load_start_s": 9.24,
+      "t_from_unpause_s": -0.95
+    },
+    {
+      "replica": "gateway-3",
+      "from": "open",
+      "to": "half-open",
+      "reason": "open period elapsed",
+      "t_from_load_start_s": 19.28,
+      "t_from_unpause_s": 9.09
+    },
+    {
+      "replica": "gateway-3",
+      "from": "half-open",
+      "to": "closed",
+      "reason": "probe succeeded",
+      "t_from_load_start_s": 19.33,
+      "t_from_unpause_s": 9.14
+    },
+    {
+      "replica": "gateway-1",
+      "from": "open",
+      "to": "half-open",
+      "reason": "open period elapsed",
+      "t_from_load_start_s": 19.53,
+      "t_from_unpause_s": 9.35
+    },
+    {
+      "replica": "gateway-1",
+      "from": "half-open",
+      "to": "closed",
+      "reason": "probe succeeded",
+      "t_from_load_start_s": 19.58,
+      "t_from_unpause_s": 9.4
+    },
+    {
+      "replica": "gateway-2",
+      "from": "open",
+      "to": "half-open",
+      "reason": "open period elapsed",
+      "t_from_load_start_s": 19.78,
+      "t_from_unpause_s": 9.6
+    },
+    {
+      "replica": "gateway-2",
+      "from": "half-open",
+      "to": "closed",
+      "reason": "probe succeeded",
+      "t_from_load_start_s": 19.83,
+      "t_from_unpause_s": 9.65
+    }
+  ],
+  "time_to_open_s_by_replica": {
+    "gateway-1": 9.22,
+    "gateway-3": 9.2,
+    "gateway-2": 9.24
+  },
+  "time_to_close_after_unpause_s_by_replica": {
+    "gateway-3": 9.14,
+    "gateway-1": 9.4,
+    "gateway-2": 9.65
+  }
+}

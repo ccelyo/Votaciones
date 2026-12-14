@@ -195,6 +195,46 @@ de identidad.
   al log. Como es público, el resultado se reutiliza 2 s y las consultas simultáneas
   comparten una sola ronda de sondas (no una ráfaga mTLS por petición). `GET /healthz` no cambia (lo usan Compose y la validación de segmentación).
 
+## Circuit Breaker (Prototipo 4, confiabilidad 4)
+
+`src/circuitBreaker.ts` envuelve solo la llamada al servicio de destino, después de la
+autenticación, la sesión, el RBAC y el límite de tasa: un circuito abierto nunca deja
+pasar una petición que esos controles rechazarían (responde `401`/`403` como siempre).
+
+- **Un circuito por servicio lógico y por réplica** (`auth`, `election`, `analytics`...),
+  en memoria y sin compartir. Cada réplica cuenta solo las peticiones que ella atiende:
+  necesita 5 fallas consecutivas propias para abrir el suyo. Por eso 15 peticiones
+  fallidas en total no garantizan que se abran los 3 circuitos; depende de cómo reparta
+  el tráfico el balanceador (hoy el WAF, por el alias `gateway`), y una respuesta correcta
+  en una réplica reinicia su cuenta. Mientras unas réplicas tengan el circuito abierto y
+  otras no, el cliente puede recibir 503 rápidos y respuestas lentas mezcladas.
+- **Estados**: `closed` → 5 fallas consecutivas → `open` (responde `503
+  service_unavailable` con `Retry-After`, sin contactar el servicio) → a los 10 s
+  `half-open` (pasa una sola petición de prueba, sin reintentos; las demás reciben `503`)
+  → `closed` si el servicio responde (también con un `500`, que muestra que está
+  disponible) u `open` de nuevo ante una falla de disponibilidad.
+- **Falla de disponibilidad**: error de red, timeout o `502`/`503`/`504` del servicio.
+  Un `4xx` (autenticación, permisos, validación, negocio) muestra que el servicio responde:
+  cuenta como éxito. Un `500` (u otro 5xx) ni suma ni resta: es una falla de esa petición
+  concreta, y si contara, un cliente podría abrir el circuito para todos con una entrada
+  que provoque un error.
+- **Se cuenta una falla por petición lógica**, después de los reintentos, no una por
+  intento HTTP.
+- **Lecturas (`GET`)**: timeout de 3 s por intento, que cubre también la lectura del
+  cuerpo, y hasta 2 reintentos con backoff exponencial y jitter (≈100 ms, ≈200 ms) ante
+  una falla de disponibilidad. No se reintenta si el servicio envió `Retry-After` ni si el
+  circuito cambió de estado mientras tanto.
+- **Escrituras** (`POST`, `PATCH`, `PUT`, `DELETE`; entre ellas el voto): nunca se
+  reintentan y conservan `GATEWAY_UPSTREAM_TIMEOUT_MS`.
+- **Concurrencia**: cada transición cambia la "época" del circuito; el resultado de una
+  petición autorizada en otra época (una lenta que termina tarde) se descarta.
+- **Log**: `circuit state changed` (`service`, `from`, `to`, `reason`) en cada transición,
+  `upstream retry` en cada reintento, y en la línea de acceso `attempts` (intentos HTTP
+  reales; `0` si no salió ninguno) y `circuit` (estado al decidir la petición), aparte de
+  `forwarded`. Ninguna respuesta pública nombra el servicio ni el estado interno.
+- **Interruptor**: `GATEWAY_CIRCUIT_BREAKER=off` (valor por defecto en código) conserva el
+  comportamiento anterior: un solo intento con el timeout global. Compose lo activa.
+
 ## Configuración
 
 | Variable | Por defecto | Uso |
@@ -223,6 +263,12 @@ de identidad.
 | `GATEWAY_UPSTREAM_TLS_REQUIRED` | `false` | Exige HTTPS/mTLS para todos los upstreams |
 | `GATEWAY_UPSTREAM_TLS_CA_FILE` | — | Certificado de autorización público que valida los certificados de servicio |
 | `GATEWAY_UPSTREAM_TLS_CERT_FILE` · `_KEY_FILE` | — | Certificado/clave cliente presentados a los upstreams |
+| `GATEWAY_CIRCUIT_BREAKER` | `off` | `on`: Circuit Breaker, timeout corto y reintentos en GET. Compose lo activa |
+| `GATEWAY_CB_FAILURE_THRESHOLD` | `5` | Peticiones fallidas consecutivas que abren el circuito |
+| `GATEWAY_CB_OPEN_MS` | `10000` | Tiempo abierto antes de admitir una prueba (`half-open`) |
+| `GATEWAY_CB_READ_TIMEOUT_MS` | `3000` | Timeout de cada intento de un GET (respuesta y cuerpo) |
+| `GATEWAY_CB_READ_RETRIES` | `2` | Reintentos máximos de un GET |
+| `GATEWAY_CB_BACKOFF_MS` | `100` | Base del backoff exponencial entre reintentos |
 
 En `docker-compose.yml`, Auth y Election apuntan por ahora a `identity`, que todavía
 contiene esas funciones. Cuando Julian y Fabian separen sus servicios, solo cambian
@@ -234,6 +280,7 @@ Compose activa los dos modos TLS y publica el Gateway únicamente detrás del WA
 | `src/routes.ts` | Catálogo de rutas, acceso y cuotas |
 | `src/router.ts` | Coincidencia de rutas y construcción de la ruta del servicio |
 | `src/jwt.ts` | Validación RS256 y caché del JWKS |
+| `src/circuitBreaker.ts` | Circuit Breaker por servicio, timeout por intento y reintentos de GET |
 | `src/session.ts` | Comprobación de la sesión en identity y su caché |
 | `src/rateLimit.ts` | Ventana fija por cliente y cuota compartida |
 | `src/cache.ts` · `src/redis-store.ts` | Claves cache-aside y almacenamiento Redis/TLS |

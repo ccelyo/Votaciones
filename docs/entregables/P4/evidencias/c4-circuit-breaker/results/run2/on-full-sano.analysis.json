@@ -1,0 +1,136 @@
+{
+  "label": "on-full-sano",
+  "load_started_epoch": 1797207297.44,
+  "unpause_epoch": null,
+  "load": {
+    "matched_in_logs": 30,
+    "missing_in_logs": 0,
+    "http_attempts_to_service": 30,
+    "forwarded_requests": 30,
+    "circuit_rejections": {
+      "count": 0,
+      "status_503": 0,
+      "attempts_0": 0,
+      "forwarded_false": 0
+    },
+    "per_replica": {
+      "gateway-1": {
+        "requests": 14,
+        "attempts": 14,
+        "status": {
+          "200": 14
+        },
+        "circuit": {
+          "closed": 14
+        }
+      },
+      "gateway-2": {
+        "requests": 8,
+        "attempts": 8,
+        "status": {
+          "200": 8
+        },
+        "circuit": {
+          "closed": 8
+        }
+      },
+      "gateway-3": {
+        "requests": 8,
+        "attempts": 8,
+        "status": {
+          "200": 8
+        },
+        "circuit": {
+          "closed": 8
+        }
+      }
+    }
+  },
+  "recovery": null,
+  "retries_logged": 36,
+  "transitions": [
+    {
+      "replica": "gateway-3",
+      "from": "closed",
+      "to": "open",
+      "reason": "5 consecutive failures",
+      "t_from_load_start_s": 22.39
+    },
+    {
+      "replica": "gateway-3",
+      "from": "open",
+      "to": "half-open",
+      "reason": "open period elapsed",
+      "t_from_load_start_s": 32.39
+    },
+    {
+      "replica": "gateway-1",
+      "from": "closed",
+      "to": "open",
+      "reason": "5 consecutive failures",
+      "t_from_load_start_s": 31.98
+    },
+    {
+      "replica": "gateway-3",
+      "from": "half-open",
+      "to": "open",
+      "reason": "probe failed",
+      "t_from_load_start_s": 35.39
+    },
+    {
+      "replica": "gateway-3",
+      "from": "open",
+      "to": "half-open",
+      "reason": "open period elapsed",
+      "t_from_load_start_s": 45.45
+    },
+    {
+      "replica": "gateway-3",
+      "from": "half-open",
+      "to": "closed",
+      "reason": "probe succeeded",
+      "t_from_load_start_s": 45.5
+    },
+    {
+      "replica": "gateway-2",
+      "from": "closed",
+      "to": "open",
+      "reason": "5 consecutive failures",
+      "t_from_load_start_s": 31.6
+    },
+    {
+      "replica": "gateway-1",
+      "from": "open",
+      "to": "half-open",
+      "reason": "open period elapsed",
+      "t_from_load_start_s": 42.7
+    },
+    {
+      "replica": "gateway-1",
+      "from": "half-open",
+      "to": "closed",
+      "reason": "probe succeeded",
+      "t_from_load_start_s": 42.76
+    },
+    {
+      "replica": "gateway-2",
+      "from": "open",
+      "to": "half-open",
+      "reason": "open period elapsed",
+      "t_from_load_start_s": 41.7
+    },
+    {
+      "replica": "gateway-2",
+      "from": "half-open",
+      "to": "closed",
+      "reason": "probe succeeded",
+      "t_from_load_start_s": 41.75
+    }
+  ],
+  "time_to_open_s_by_replica": {
+    "gateway-3": 22.39,
+    "gateway-1": 31.98,
+    "gateway-2": 31.6
+  },
+  "time_to_close_after_unpause_s_by_replica": {}
+}

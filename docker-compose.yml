@@ -208,6 +208,15 @@ x-gateway: &gateway
     # logout o un PATCH de usuario, la réplica que lo atiende avisa a las demás
     # (mTLS por gw-peer-net) antes de responder: la revocación sigue siendo inmediata.
     GATEWAY_PEER_URLS: https://gateway-1-peer:8088,https://gateway-2-peer:8088,https://gateway-3-peer:8088
+    # Prototipo 4, confiabilidad 4: Circuit Breaker por servicio lógico en cada réplica.
+    # Las lecturas (GET) usan un timeout corto por intento y hasta 2 reintentos; las
+    # escrituras conservan GATEWAY_UPSTREAM_TIMEOUT_MS y nunca se reintentan.
+    # Para comparar sin el patrón: GATEWAY_CIRCUIT_BREAKER=off docker compose up -d gateway-1 gateway-2 gateway-3
+    GATEWAY_CIRCUIT_BREAKER: ${GATEWAY_CIRCUIT_BREAKER:-on}
+    GATEWAY_CB_FAILURE_THRESHOLD: ${GATEWAY_CB_FAILURE_THRESHOLD:-5}
+    GATEWAY_CB_OPEN_MS: ${GATEWAY_CB_OPEN_MS:-10000}
+    GATEWAY_CB_READ_TIMEOUT_MS: ${GATEWAY_CB_READ_TIMEOUT_MS:-3000}
+    GATEWAY_CB_READ_RETRIES: ${GATEWAY_CB_READ_RETRIES:-2}
   volumes:
     - ./.dev-certs/gateway:/run/certs:ro
     - ./.dev-certs/ca-public:/run/ca:ro

@@ -1,0 +1,262 @@
+{
+  "label": "on-3s-noretry",
+  "unpause_epoch": 1797207568.847,
+  "started_epoch": 1797207569.396,
+  "started_at_utc": "2026-12-14T00:19:29Z",
+  "poll_started_after_unpause_s": 0.549,
+  "probes": 120,
+  "status": {
+    "503": 34,
+    "200": 86
+  },
+  "first_200_after_unpause_s": 9.067,
+  "first_probe_was_200": false,
+  "stable_200_after_unpause_s": 9.067,
+  "timeline_until_stable": [
+    {
+      "t_s": 0.549,
+      "status": 503,
+      "ms": 35.7,
+      "request_id": "a1aaaea8-ee2c-4b52-90ba-bc9cb67522a2",
+      "client_error": ""
+    },
+    {
+      "t_s": 0.799,
+      "status": 503,
+      "ms": 61.1,
+      "request_id": "b963529b-1fc5-4331-817c-8e1b78d8ab3e",
+      "client_error": ""
+    },
+    {
+      "t_s": 1.05,
+      "status": 503,
+      "ms": 67.4,
+      "request_id": "1e40d62f-bf90-46c9-8251-3171618caa5c",
+      "client_error": ""
+    },
+    {
+      "t_s": 1.304,
+      "status": 503,
+      "ms": 139.0,
+      "request_id": "539020c4-07c3-43e6-81bd-f501fe175b12",
+      "client_error": ""
+    },
+    {
+      "t_s": 1.554,
+      "status": 503,
+      "ms": 126.5,
+      "request_id": "2f3b436e-5c65-42dd-a180-eae1d8aba143",
+      "client_error": ""
+    },
+    {
+      "t_s": 1.805,
+      "status": 503,
+      "ms": 77.8,
+      "request_id": "1ca0e885-c698-48ba-a5bf-144d71ed41f0",
+      "client_error": ""
+    },
+    {
+      "t_s": 2.056,
+      "status": 503,
+      "ms": 71.1,
+      "request_id": "fb8e7558-525f-427d-a8ac-ec28a295818d",
+      "client_error": ""
+    },
+    {
+      "t_s": 2.306,
+      "status": 503,
+      "ms": 89.4,
+      "request_id": "7a152a5f-a3bf-460c-808e-3034452bb94b",
+      "client_error": ""
+    },
+    {
+      "t_s": 2.557,
+      "status": 503,
+      "ms": 80.8,
+      "request_id": "0cfd7638-d59d-4f1e-b669-c05b1342ad22",
+      "client_error": ""
+    },
+    {
+      "t_s": 2.807,
+      "status": 503,
+      "ms": 79.9,
+      "request_id": "02011a4b-8544-4b38-902e-f4d9cae0e838",
+      "client_error": ""
+    },
+    {
+      "t_s": 3.057,
+      "status": 503,
+      "ms": 55.4,
+      "request_id": "779ddb9f-c7fa-4adc-8b72-7c5f63563979",
+      "client_error": ""
+    },
+    {
+      "t_s": 3.308,
+      "status": 503,
+      "ms": 42.7,
+      "request_id": "0dad7fe1-c0e6-4e40-b115-aa44cb1bce8e",
+      "client_error": ""
+    },
+    {
+      "t_s": 3.558,
+      "status": 503,
+      "ms": 28.1,
+      "request_id": "f817b155-0f39-4fdf-b41c-d8f3d636713a",
+      "client_error": ""
+    },
+    {
+      "t_s": 3.808,
+      "status": 503,
+      "ms": 37.5,
+      "request_id": "7a785240-4c51-4202-acfd-788c41bdaa8f",
+      "client_error": ""
+    },
+    {
+      "t_s": 4.058,
+      "status": 503,
+      "ms": 50.0,
+      "request_id": "5265ecd1-d15c-44a6-93c7-924fdf2e8cdc",
+      "client_error": ""
+    },
+    {
+      "t_s": 4.309,
+      "status": 503,
+      "ms": 35.7,
+      "request_id": "0c5679fb-7f15-471f-ba6e-3a462479915e",
+      "client_error": ""
+    },
+    {
+      "t_s": 4.559,
+      "status": 503,
+      "ms": 24.7,
+      "request_id": "9483924f-a382-4764-9172-7f9bfaff97d3",
+      "client_error": ""
+    },
+    {
+      "t_s": 4.81,
+      "status": 503,
+      "ms": 44.8,
+      "request_id": "c89e8e1d-4120-4991-a384-84b325bfceed",
+      "client_error": ""
+    },
+    {
+      "t_s": 5.06,
+      "status": 503,
+      "ms": 31.7,
+      "request_id": "dfe5f758-e805-48c0-90f4-428ca291ea04",
+      "client_error": ""
+    },
+    {
+      "t_s": 5.311,
+      "status": 503,
+      "ms": 18.4,
+      "request_id": "ddd05d2b-0eea-498b-9258-17dc7f84057c",
+      "client_error": ""
+    },
+    {
+      "t_s": 5.561,
+      "status": 503,
+      "ms": 12.8,
+      "request_id": "143303d3-cc77-4992-a72e-34e01856725c",
+      "client_error": ""
+    },
+    {
+      "t_s": 5.812,
+      "status": 503,
+      "ms": 29.3,
+      "request_id": "a846eef5-d5f2-4276-a39d-f9f2c856952f",
+      "client_error": ""
+    },
+    {
+      "t_s": 6.062,
+      "status": 503,
+      "ms": 23.8,
+      "request_id": "291bfb21-943d-48f3-837b-8d2b81119d47",
+      "client_error": ""
+    },
+    {
+      "t_s": 6.313,
+      "status": 503,
+      "ms": 34.3,
+      "request_id": "55763b7e-2a95-439e-90be-3d78572ec233",
+      "client_error": ""
+    },
+    {
+      "t_s": 6.563,
+      "status": 503,
+      "ms": 68.5,
+      "request_id": "6374c410-b360-4c60-9fbc-39b6f349a52a",
+      "client_error": ""
+    },
+    {
+      "t_s": 6.814,
+      "status": 503,
+      "ms": 44.0,
+      "request_id": "aa18d646-f856-4fdf-8cde-e93ada4546f4",
+      "client_error": ""
+    },
+    {
+      "t_s": 7.064,
+      "status": 503,
+      "ms": 16.1,
+      "request_id": "cac1e4a8-8eff-4fb9-8e91-86b8b2fc1c91",
+      "client_error": ""
+    },
+    {
+      "t_s": 7.314,
+      "status": 503,
+      "ms": 28.8,
+      "request_id": "7dfcf69a-8f1e-434a-88f7-f67dcef0db03",
+      "client_error": ""
+    },
+    {
+      "t_s": 7.565,
+      "status": 503,
+      "ms": 38.4,
+      "request_id": "97e81716-1634-4eec-96a3-6aa91961400c",
+      "client_error": ""
+    },
+    {
+      "t_s": 7.815,
+      "status": 503,
+      "ms": 41.7,
+      "request_id": "d64dac88-2022-407f-b16c-0ee15a086e40",
+      "client_error": ""
+    },
+    {
+      "t_s": 8.065,
+      "status": 503,
+      "ms": 32.3,
+      "request_id": "d073d363-788c-4543-adf7-607832451f8a",
+      "client_error": ""
+    },
+    {
+      "t_s": 8.316,
+      "status": 503,
+      "ms": 30.4,
+      "request_id": "659ba128-2a9a-451a-8bb6-61715db57aef",
+      "client_error": ""
+    },
+    {
+      "t_s": 8.566,
+      "status": 503,
+      "ms": 41.6,
+      "request_id": "935e1a61-d2c2-4922-9d5e-08034dc05051",
+      "client_error": ""
+    },
+    {
+      "t_s": 8.817,
+      "status": 503,
+      "ms": 27.2,
+      "request_id": "4b803ce5-a10c-48e2-8ca2-a4321ae22133",
+      "client_error": ""
+    },
+    {
+      "t_s": 9.067,
+      "status": 200,
+      "ms": 74.0,
+      "request_id": "3400d934-9228-42e9-bc7f-4ca95801772f",
+      "client_error": ""
+    }
+  ]
+}

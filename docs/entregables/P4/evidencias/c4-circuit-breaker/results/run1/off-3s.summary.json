@@ -1,0 +1,62 @@
+{
+  "label": "off-3s",
+  "path": "/api/analytics/summary",
+  "started_at_utc": "2026-12-14T00:00:38Z",
+  "started_epoch": 1797206438.356,
+  "requests": 60,
+  "concurrency": 6,
+  "client_timeout_s": 120.0,
+  "elapsed_s": 30.6,
+  "throughput_rps": 1.96,
+  "client_errors": 0,
+  "result": {
+    "count": 60,
+    "status": {
+      "504": 60
+    },
+    "p50_ms": 3043.0,
+    "p95_ms": 3139.5,
+    "max_ms": 3240.2,
+    "by_status": {
+      "504": {
+        "count": 60,
+        "p50_ms": 3043.0,
+        "p95_ms": 3139.5
+      }
+    }
+  },
+  "control": {
+    "/api/elections/open": {
+      "count": 29,
+      "status": {
+        "200": 29
+      },
+      "p50_ms": 37.1,
+      "p95_ms": 49.9,
+      "max_ms": 146.1,
+      "by_status": {
+        "200": {
+          "count": 29,
+          "p50_ms": 37.1,
+          "p95_ms": 49.9
+        }
+      }
+    },
+    "/api/auth/me": {
+      "count": 29,
+      "status": {
+        "200": 29
+      },
+      "p50_ms": 42.1,
+      "p95_ms": 58.9,
+      "max_ms": 59.9,
+      "by_status": {
+        "200": {
+          "count": 29,
+          "p50_ms": 42.1,
+          "p95_ms": 58.9
+        }
+      }
+    }
+  }
+}

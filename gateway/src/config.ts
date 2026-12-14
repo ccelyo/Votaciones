@@ -1,5 +1,6 @@
 // Configuración del Gateway, leída de variables de entorno.
 
+import type { CircuitBreakerSettings } from "./circuitBreaker.ts";
 import type { RateLimits } from "./rateLimit.ts";
 import type { ServiceName } from "./routes.ts";
 
@@ -57,6 +58,8 @@ export interface GatewayConfig {
   peerUrls: string[];
   /** Tiempo máximo de espera por cada réplica al avisar. */
   peerTimeoutMs: number;
+  /** Circuit Breaker por servicio (Prototipo 4). Desactivado: comportamiento anterior. */
+  circuitBreaker: CircuitBreakerSettings;
 }
 
 const SERVICES: ServiceName[] = [
@@ -198,5 +201,20 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): GatewayConfig 
     sessionCacheMax: Math.max(1, integer(env, "GATEWAY_SESSION_CACHE_MAX", 10_000)),
     peerUrls,
     peerTimeoutMs: integer(env, "GATEWAY_PEER_TIMEOUT_MS", 1_000),
+    circuitBreaker: {
+      enabled: onOff(env, "GATEWAY_CIRCUIT_BREAKER"),
+      failureThreshold: Math.max(1, integer(env, "GATEWAY_CB_FAILURE_THRESHOLD", 5)),
+      openMs: integer(env, "GATEWAY_CB_OPEN_MS", 10_000),
+      readTimeoutMs: Math.max(1, integer(env, "GATEWAY_CB_READ_TIMEOUT_MS", 3_000)),
+      readRetries: integer(env, "GATEWAY_CB_READ_RETRIES", 2),
+      backoffMs: integer(env, "GATEWAY_CB_BACKOFF_MS", 100),
+    },
   };
+}
+
+/** `on` u `off`; sin definir equivale a `off` (comportamiento anterior al patrón). */
+function onOff(env: NodeJS.ProcessEnv, name: string): boolean {
+  const raw = env[name]?.trim().toLowerCase() || "off";
+  if (raw !== "on" && raw !== "off") throw new Error(`${name} debe ser on u off`);
+  return raw === "on";
 }
