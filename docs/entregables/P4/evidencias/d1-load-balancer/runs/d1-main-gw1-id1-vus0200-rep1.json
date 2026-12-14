@@ -1,0 +1,37 @@
+{
+  "mode": "level",
+  "cache_mode": "not-applicable",
+  "replicas_gateway": 1,
+  "replicas_identity": 1,
+  "entry": "waf",
+  "generator_colocated": true,
+  "target_path": "/api/auth/me",
+  "vus": 200,
+  "ramp_s": 10,
+  "hold_s": 30,
+  "tokens": 14,
+  "base_url_host": "waf",
+  "started_at": "2026-12-14T19:11:46.787Z",
+  "sustain": {
+    "requests": 32676,
+    "throughput_rps": 1089.2,
+    "ok_rps": 0,
+    "error_rate": 1,
+    "status": {
+      "0": 0,
+      "429": 0,
+      "2xx": 0,
+      "4xx": 0,
+      "5xx": 32676
+    },
+    "latency_ms": {
+      "avg": 156.49274886709009,
+      "min": 4.611875,
+      "p50": 121.9909165,
+      "p90": 270.75500050000005,
+      "p95": 351.00122949999997,
+      "p99": 624.536042,
+      "max": 6272.41203
+    }
+  }
+}

@@ -30,6 +30,15 @@ const defaults =
 export const cfg = {
   mode,
   cacheMode: __ENV.CACHE_MODE || 'unspecified',
+  // Prototipo 4 (D1 Load Balancer): réplicas activas detrás de cada balanceador y
+  // punto de entrada. Solo etiquetan el resumen; el reparto lo hace nginx.
+  replicasGateway: int('REPLICAS_GATEWAY', 0),
+  replicasIdentity: int('REPLICAS_IDENTITY', 0),
+  entry: __ENV.ENTRY || 'unspecified', // waf | lb-gateway
+  generatorColocated: __ENV.GENERATOR_COLOCATED === 'true',
+  // Certificado de cliente (mTLS) para entrar directo a lb-gateway sin pasar por el WAF.
+  clientCertFile: __ENV.CLIENT_CERT_FILE || '',
+  clientKeyFile: __ENV.CLIENT_KEY_FILE || '',
   baseUrl: (__ENV.BASE_URL || '').replace(/\/+$/, ''),
   targetPath: __ENV.TARGET_PATH || '/api/auth/me',
   vus: int('VUS', defaults.vus),

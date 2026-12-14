@@ -45,10 +45,11 @@ async function start(): Promise<void> {
   if (tlsOptions) {
     server.on("secureConnection", (socket) => {
       const sans: string[] = socket.getPeerCertificate().subjectaltname?.split(", ") ?? [];
-      if (
-        !socket.authorized ||
-        !sans.some((san) => san === "DNS:waf" || san === "DNS:platform" || san === "DNS:gateway")
-      ) {
+      // Prototipo 4 (D1): el WAF y Platform ya no llaman a las réplicas, entran por
+      // lb-gateway, que es quien presenta su certificado. `DNS:gateway` son las otras
+      // réplicas (aviso de invalidación de sesiones). lb-gateway NO lleva ese SAN, así
+      // que desde fuera no se puede invocar la ruta interna.
+      if (!socket.authorized || !sans.some((san) => san === "DNS:lb-gateway" || san === "DNS:gateway")) {
         socket.destroy();
       }
     });
