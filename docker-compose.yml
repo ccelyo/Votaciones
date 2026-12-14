@@ -808,12 +808,18 @@ services:
       - -c
       - |
         set -e
+        # rabbitmqctl lee la cookie de $$HOME/.erlang.cookie; el contenedor de
+        # bootstrap no comparte el volumen de los nodos, así que la escribe a
+        # partir de la variable común antes de contactarlos.
+        mkdir -p "$$HOME"
+        printf '%s' "$$RABBITMQ_ERLANG_COOKIE" > "$$HOME/.erlang.cookie"
+        chmod 400 "$$HOME/.erlang.cookie"
         until rabbitmq-diagnostics -q -n rabbit@rabbitmq-1 ping; do sleep 2; done
         timeout 180 rabbitmqctl -n rabbit@rabbitmq-1 await_online_nodes 3
         attempts=0
         until rabbitmqctl -n rabbit@rabbitmq-1 import_definitions /etc/rabbitmq/definitions.json; do
-          attempts=$((attempts + 1))
-          if [ "$attempts" -ge 30 ]; then
+          attempts=$$((attempts + 1))
+          if [ "$$attempts" -ge 30 ]; then
             echo "definitions import failed after 30 attempts" >&2
             exit 1
           fi
