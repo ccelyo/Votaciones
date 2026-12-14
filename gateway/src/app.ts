@@ -44,7 +44,7 @@ const ALLOWED_HEADERS = "Authorization, Content-Type, Accept, Accept-Language";
 const EXPOSED_HEADERS = "X-Request-Id";
 // Aviso de invalidación entre réplicas del Gateway. No está en el catálogo de rutas
 // y solo lo acepta otra réplica (certificado mTLS con `DNS:gateway`): una petición
-// externa, que llega con el certificado del balanceador (`DNS:lb-gateway`), recibe un 404.
+// externa, que llega con el certificado del WAF o de Platform, recibe un 404.
 const PEER_INVALIDATE_PATH = "/internal/sessions/invalidate";
 const TOKEN_HASH = /^[0-9a-f]{64}$/;
 

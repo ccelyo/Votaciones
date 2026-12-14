@@ -118,7 +118,7 @@ server {
         proxy_ssl_verify on;
         proxy_ssl_verify_depth 2;
         proxy_ssl_server_name on;
-        proxy_ssl_name lb-gateway;
+        proxy_ssl_name gateway;
 
         proxy_hide_header X-Powered-By;
 

@@ -1,0 +1,23 @@
+[
+  {
+    "id": "gateway-1",
+    "address": "10.89.71.4",
+    "port": 8088,
+    "status": "passing",
+    "output": "HTTP GET https://gateway-1:8088/healthz: 200 OK Output: {\"status\":\"ok\"}"
+  },
+  {
+    "id": "gateway-2",
+    "address": "10.89.71.3",
+    "port": 8088,
+    "status": "passing",
+    "output": "HTTP GET https://gateway-2:8088/healthz: 200 OK Output: {\"status\":\"ok\"}"
+  },
+  {
+    "id": "gateway-3",
+    "address": "10.89.71.5",
+    "port": 8088,
+    "status": "passing",
+    "output": "HTTP GET https://gateway-3:8088/healthz: 200 OK Output: {\"status\":\"ok\"}"
+  }
+]

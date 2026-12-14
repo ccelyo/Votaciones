@@ -1,0 +1,131 @@
+{
+  "fault": "pause",
+  "target": "gateway-2",
+  "url": "https://localhost:8088/healthz",
+  "concurrency": 4,
+  "consul_check": "HTTPS GET /healthz cada 2 s, timeout 1 s, critical tras 2 fallos",
+  "times_s": {
+    "fault_to_critical": 6.33,
+    "fault_to_removed_from_upstream": 6.4,
+    "restore_to_passing": 1.79,
+    "restore_to_back_in_upstream": 1.86
+  },
+  "upstream_updates": [
+    {
+      "t_rel_fault_s": 6.34,
+      "line": "upstream-update service=gateway healthy=[gateway-1 gateway-3]"
+    },
+    {
+      "t_rel_fault_s": 23.36,
+      "line": "upstream-update service=gateway healthy=[gateway-1 gateway-2 gateway-3]"
+    }
+  ],
+  "phases": {
+    "1_antes_de_la_falla": {
+      "requests": 488,
+      "status": {
+        "200": 488
+      },
+      "errors": 0,
+      "p50_ms": 11.5,
+      "p95_ms": 20.9,
+      "max_ms": 54.8,
+      "connections_per_replica": {
+        "served": {
+          "gateway-1": 171,
+          "gateway-2": 167,
+          "gateway-3": 155
+        },
+        "failed_attempts_retried": {}
+      }
+    },
+    "2_falla_hasta_salir_del_upstream": {
+      "requests": 51,
+      "status": {
+        "200": 47,
+        "504": 4
+      },
+      "errors": 4,
+      "p50_ms": 11.9,
+      "p95_ms": 10014.8,
+      "max_ms": 10020.6,
+      "connections_per_replica": {
+        "served": {
+          "gateway-1": 25,
+          "gateway-2": 3,
+          "gateway-3": 23
+        },
+        "failed_attempts_retried": {}
+      }
+    },
+    "3_sin_la_replica": {
+      "requests": 770,
+      "status": {
+        "200": 770
+      },
+      "errors": 0,
+      "p50_ms": 11.5,
+      "p95_ms": 19.7,
+      "max_ms": 48.2,
+      "connections_per_replica": {
+        "served": {
+          "gateway-1": 394,
+          "gateway-2": 4,
+          "gateway-3": 384
+        },
+        "failed_attempts_retried": {}
+      }
+    },
+    "4_replica_de_vuelta": {
+      "requests": 493,
+      "status": {
+        "200": 493
+      },
+      "errors": 0,
+      "p50_ms": 11.5,
+      "p95_ms": 19.2,
+      "max_ms": 33.0,
+      "connections_per_replica": {
+        "served": {
+          "gateway-1": 162,
+          "gateway-2": 154,
+          "gateway-3": 182
+        },
+        "failed_attempts_retried": {}
+      }
+    }
+  },
+  "total": {
+    "requests": 1802,
+    "status": {
+      "200": 1798,
+      "504": 4
+    },
+    "errors": 4,
+    "p50_ms": 11.5,
+    "p95_ms": 20.8,
+    "max_ms": 10020.6
+  },
+  "non_200": [
+    {
+      "t_rel_fault_s": 0.17,
+      "latency_ms": 10018,
+      "status": 504
+    },
+    {
+      "t_rel_fault_s": 0.3,
+      "latency_ms": 10021,
+      "status": 504
+    },
+    {
+      "t_rel_fault_s": 0.87,
+      "latency_ms": 10015,
+      "status": 504
+    },
+    {
+      "t_rel_fault_s": 1.94,
+      "latency_ms": 10008,
+      "status": 504
+    }
+  ]
+}

@@ -1,5 +1,11 @@
 # Balanceadores de carga (Prototipo 4, escenario D1)
 
+La imagen que construye `docker-compose.yml` es la de capa 4 alimentada por Consul
+(`nginx.conf`, `upstream.ctmpl`, `consul-template.hcl`): no abre el TLS, así el mTLS
+sigue siendo entre el cliente y la réplica. `gateway/` e `identity/` son la variante
+de capa 7 (el balanceador termina el TLS y abre otro hacia la réplica) con la que se
+midió la campaña de k6; Compose no la copia dentro de la imagen.
+
 Dos instancias de nginx (una sola imagen, `lb/Dockerfile`) reparten el tráfico entre las réplicas del Gateway y de Identity:
 
 ```

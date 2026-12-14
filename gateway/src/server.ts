@@ -1,7 +1,10 @@
 import { createServer as createHttpServer } from "node:http";
 import { createServer as createHttpsServer } from "node:https";
 
+import type { TLSSocket } from "node:tls";
+
 import { CacheEventConsumer } from "./cache-events.ts";
+import { clientAccess, healthOnlyAllows } from "./clientAccess.ts";
 import { createGateway } from "./app.ts";
 import { loadConfig } from "./config.ts";
 import { RateLimiter } from "./rateLimit.ts";
@@ -35,6 +38,17 @@ async function start(): Promise<void> {
   });
 
   const handler = (req: Parameters<typeof gateway.handle>[0], res: Parameters<typeof gateway.handle>[1]) => {
+    // Consul (health check de Service Discovery) solo puede pedir GET /healthz.
+    const socket = req.socket as TLSSocket;
+    if (
+      typeof socket.getPeerCertificate === "function" &&
+      clientAccess(socket.authorized, socket.getPeerCertificate().subjectaltname) === "health" &&
+      !healthOnlyAllows(req.method, req.url)
+    ) {
+      res.writeHead(404, { "content-type": "application/json" });
+      res.end(JSON.stringify({ error: { code: "not_found", message: "Recurso no encontrado." } }));
+      return;
+    }
     void gateway.handle(req, res);
   };
   const tlsOptions = loadGatewayTlsOptions(config);
@@ -44,12 +58,9 @@ async function start(): Promise<void> {
 
   if (tlsOptions) {
     server.on("secureConnection", (socket) => {
-      const sans: string[] = socket.getPeerCertificate().subjectaltname?.split(", ") ?? [];
-      // Prototipo 4 (D1): el WAF y Platform ya no llaman a las réplicas, entran por
-      // lb-gateway, que es quien presenta su certificado. `DNS:gateway` son las otras
-      // réplicas (aviso de invalidación de sesiones). lb-gateway NO lleva ese SAN, así
-      // que desde fuera no se puede invocar la ruta interna.
-      if (!socket.authorized || !sans.some((san) => san === "DNS:lb-gateway" || san === "DNS:gateway")) {
+      // El balanceador de capa 4 no abre el TLS: la réplica sigue viendo el certificado
+      // del cliente (WAF, Platform, otra réplica o Consul). Ver clientAccess.ts.
+      if (clientAccess(socket.authorized, socket.getPeerCertificate().subjectaltname) === null) {
         socket.destroy();
       }
     });
