@@ -9,6 +9,7 @@
 | Commit | Contenido |
 |---|---|
 | `209be95` | Implementación del clúster, clientes con varias URLs y evidencias |
+| `b3be00b` | La cookie Erlang se escribe también en el contenedor de bootstrap |
 
 ## 1. Escenario de calidad
 
