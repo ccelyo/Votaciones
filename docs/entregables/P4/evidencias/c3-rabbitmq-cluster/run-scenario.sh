@@ -96,7 +96,7 @@ echo "== [$LABEL] 4. Emitir votos"
 "$PY" "$DIR/cast-votes.py" --cast --label "$LABEL" --out "$OUT" --concurrency "$CONCURRENCY"
 
 docker compose logs --timestamps --no-color --since "$FAILURE_START" ballot > "$OUT/$LABEL.ballot.log" 2>&1 || true
-errors=$(grep -c "publish votes.cast" "$OUT/$LABEL.ballot.log" 2>/dev/null || true)
+errors=$(grep -cE "votes.cast was not published|publish votes.cast" "$OUT/$LABEL.ballot.log" 2>/dev/null || true)
 echo "publicaciones fallidas registradas por Ballot: ${errors:-0}"
 
 echo "== [$LABEL] 5. Restaurar y medir"

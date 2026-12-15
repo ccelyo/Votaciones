@@ -1,6 +1,6 @@
 """Vista por capas del Prototipo 4 y capas internas de cada componente."""
 
-from lib import GREY, INK, NEW, lines, svg, t
+from lib import BROWN, GREY, INK, MAGENTA, NEW, PURPLE, RED, TEAL, lines, svg, t
 
 W, H = 1800, 1330
 C_PRES, C_EDGE, C_COMM, C_LOGIC, C_DATA = "#1E88E5", "#E53935", "#F9A825", "#43A047", "#EF6C00"
@@ -57,88 +57,194 @@ def db(x, y, w, h, title, sub, new=False):
             + t(x + w / 2, y + h / 2 + 19, sub, size=10, fill="#666"))
 
 
+def arrow(points, color="#444", dashed=False, width=1.8, label="", lx=None, ly=None, anchor="start", lcolor=None):
+    d = "M" + " L".join(f"{x},{y}" for x, y in points)
+    dash = ' stroke-dasharray="6 4"' if dashed else ""
+    out = (f'<path d="{d}" fill="none" stroke="{color}" stroke-width="{width}"{dash} '
+           f'marker-end="url(#m{color[1:]})"/>')
+    if label:
+        out += t(lx, ly, label, size=10.5, fill=lcolor or ("#444" if color == "#444" else color), anchor=anchor)
+    return out
+
+
+def box(x, y, w, h, title, tech="", desc=(), new=False, replicas=1, inline_tech=False, size=14):
+    out = ""
+    for k in range(replicas - 1, 0, -1):
+        out += (f'<rect x="{x + 6 * k}" y="{y - 6 * k}" width="{w}" height="{h}" rx="3" fill="#fff" '
+                f'stroke="{NEW if new else "#666"}" stroke-width="1.4"/>')
+    out += (f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="3" fill="#fff" stroke="{NEW if new else "#666"}" '
+            f'stroke-width="{2.4 if new else 1.8}"/>')
+    color = NEW if new else INK
+    if inline_tech:
+        out += t(x + 12, y + 20, title, size=size, weight="600", fill=color, anchor="start")
+        out += t(x + 12 + len(title) * size * 0.56 + 14, y + 20, tech, size=10.5, fill="#666", anchor="start")
+        out += lines(x + 12, y + 44, list(desc), size=10.5, fill="#333", step=15)
+    else:
+        out += t(x + w / 2, y + 20, title, size=size, weight="600", fill=color)
+        if tech:
+            out += t(x + w / 2, y + 36, tech, size=10.5, fill="#666")
+        out += lines(x + w / 2, y + 62, list(desc), size=10.5, fill="#333", anchor="middle", step=15)
+    return out
+
+
+def chip_row(x, y, items, color, size=10.5, h=20, gap=8):
+    out = ""
+    for it in items:
+        new = it.startswith("+")
+        label = it[1:] if new else it
+        w = len(label) * size * 0.56 + 16
+        out += (f'<rect x="{x:.1f}" y="{y}" width="{w:.1f}" height="{h}" fill="#fff" stroke="{NEW if new else color}" '
+                f'stroke-width="{2 if new else 1.3}"/>'
+                + t(x + 8, y + h / 2 + 4, label, size=size, fill=NEW if new else INK, anchor="start"))
+        x += w + gap
+    return out
+
+
+def band(y, h, num, name, color):
+    return (f'<rect x="30" y="{y}" width="1640" height="{h}" rx="6" fill="{FILL[color]}" stroke="{color}" stroke-width="2"/>'
+            f'<rect x="30" y="{y}" width="170" height="{h}" rx="6" fill="{color}"/>'
+            + t(115, y + h / 2 - 4, f"Capa {num}", size=13, fill="#fff", weight="600")
+            + t(115, y + h / 2 + 15, name, size=14, fill="#fff", weight="600"))
+
+
+def cyl(cx, y, w, title, sub_, new=False, h=56):
+    x = cx - w / 2
+    c = NEW if new else "#666"
+    sw = 2.2 if new else 1.6
+    return (f'<path d="M{x},{y + 7} L{x},{y + h - 7} A{w / 2},7 0 0 0 {x + w},{y + h - 7} L{x + w},{y + 7}" fill="#fff" '
+            f'stroke="{c}" stroke-width="{sw}"/><ellipse cx="{cx}" cy="{y + 7}" rx="{w / 2}" ry="7" fill="#fff" '
+            f'stroke="{c}" stroke-width="{sw}"/>' + t(cx, y + h / 2 + 4, title, size=12, weight="600", fill=NEW if new else INK)
+            + t(cx, y + h / 2 + 18, sub_, size=9.5, fill="#666"))
+
+
 def build() -> str:
-    b = t(105, 76, "Separación física", size=11, fill="#777")
-    # Layer 5
-    b += band(90, 130, 5, "Presentación", C_PRES)
-    b += segment(350, 100, 460, 110, "Web SSR · Cliente navegador", "Next.js · TypeScript",
-                 ["Componentes de UI", "Cliente de la API", "Token, cegado y cifrado del voto", "Tipos y formato"], C_PRES, cols=2)
-    b += segment(830, 100, 420, 110, "App móvil", "Flutter · Dart",
-                 ["Pantallas", "Flujo del voto", "Cliente del Gateway", "Token, cegado y cifrado"], C_PRES, cols=2)
-    b += segment(1270, 100, 470, 110, "CLI administración", "Java · picocli",
-                 ["Subcomandos", "Cliente HTTP (/api)", "Sesión del admin.", "Errores"], C_PRES, cols=2)
-    # Layer 4
-    b += band(236, 86, 4, "Borde", C_EDGE)
-    b += segment(350, 244, 1390, 70, "WAF · reverse proxy de borde · nginx + ModSecurity v3 · OWASP CRS 4.25", "",
-                 ["Única entrada (:3000 · :8088)", "Terminación TLS", "Inspección CRS → 403", "Audit log JSON",
-                  "Sobrescribe X-Forwarded-For", "Errores propios en JSON"], C_EDGE, cols=6)
-    # Layer 3
-    b += band(338, 250, 3, "Comunicación", C_COMM)
-    b += segment(350, 348, 230, 150, "Web SSR · Servidor", "Next.js",
-                 ["Páginas SSR", "BFF /api/*", "Cliente del Gateway"], C_COMM)
-    b += segment(600, 348, 190, 150, "lb-gateway", "nginx L4 · least_conn",
-                 ["Reparto TCP", "Lista de Consul", "Reintento de conexión"], C_COMM, new=True)
-    b += segment(810, 348, 700, 150, "API Gateway ×3 · reverse proxy de aplicación", "Node.js · TypeScript",
-                 ["Catálogo de rutas", "JWT RS256 (JWKS)", "Sesión vigente en Identity", "Rol por ruta",
-                  "+Límite de tasa en Redis", "+Cache-aside (Redis)", "+Circuit breaker", "+Invalidación por eventos",
-                  "Respuestas saneadas", "+Aviso de logout entre réplicas", "Ruta anónima /api/ballots", "+Ruta /api/interop"],
-                 C_COMM, cols=4, new=True, replicas=3)
-    b += segment(1530, 348, 210, 150, "Consul", "registro de servicios",
-                 ["Registro de instancias", "Health check mTLS", "Catálogo passing"], C_COMM, new=True)
-    b += segment(810, 510, 700, 70, "lb-identity · nginx L4 · least_conn", "",
-                 ["Reparto TCP entre identity-1..3", "Upstream escrito por Consul", "No abre el TLS"], C_COMM, cols=3, new=True)
-    # Layer 2
-    b += band(604, 300, 2, "Lógica de negocio", C_LOGIC)
-    segs = [
-        ("Auth ×3", "Python · FastAPI", ["Login y MFA", "Sesiones", "Usuarios y roles", "Permisos", "Emisión de JWT"], True, 3),
-        ("Identity ×3", "Python · FastAPI", ["Padrón electoral", "Elegibilidad", "Credencial anónima", "Parámetros de urna",
-                                             "Cliente Blind Sig.", "Cliente Ballot (gRPC)"], True, 3),
-        ("Blind Signature", "Python", ["API interna /v1/sign", "Firma ciega RSA", "Almacén de claves"], False, 1),
-        ("Interop Adapter", "Python · FastAPI", ["+API REST /census-import", "+Cliente SOAP (WSDL)", "+Traductor (ACL)",
-                                                  "+Validación y saneo", "+Cliente de Identity"], True, 1),
-        ("Election", "Python", ["API de urnas", "Reglas y ciclo de vida", "Llave de la urna", "+Outbox con rotación"], False, 1),
-        ("Ballot", "Go", ["API anónima HTTP", "API gRPC de admin.", "Token y gasto único", "+Publicador multi-nodo"], False, 1),
-        ("Tally", "Go", ["Orquestador", "Descifrado", "Conteo", "+Publicador multi-nodo"], False, 1),
-        ("Analytics", "Rust · axum", ["API REST", "+Consumidor multi-nodo", "Cálculo de informes", "Persistencia"], False, 1),
-        ("Notifications", "Node.js · TS", ["Dominio", "Servicio de aplicación", "+Consumidor multi-nodo", "Repositorio Mongo"], False, 1),
-    ]
-    x = 350
-    widths = [145, 155, 135, 165, 145, 155, 135, 150, 150]
-    b += (f'<rect x="{x - 6}" y="620" width="{widths[0] + widths[1] + 16}" height="270" rx="4" fill="none" '
-          f'stroke="#888" stroke-dasharray="5 3"/>' + t(x, 616, "mismo despliegue: identity-1..3", size=10, fill="#666", anchor="start",
-                                                        style="italic"))
-    for (title, tech, items, new, rep), w in zip(segs, widths):
-        b += segment(x, 634, w, 250, title, tech, items, C_LOGIC, new=new, replicas=rep, size=10)
-        x += w + 6
-    # Layer 1
-    b += band(920, 250, 1, "Datos y mensajería", C_DATA)
-    dbs = [("Auth DB", "PostgreSQL · primario", False), ("Auth DB", "+ réplica (warm spare)", True),
-           ("Census", "PostgreSQL · primario", False), ("Census", "+ réplica (warm spare)", True),
-           ("Claves RSA", "volumen de archivos", False), ("Elections", "PostgreSQL", False), ("Votes", "MongoDB (rs0)", False),
-           ("Results", "MongoDB", False), ("Notif. record", "MongoDB", False), ("Redis", "caché compartida", True)]
-    for k, (a, s_, new) in enumerate(dbs):
-        b += db(350 + k * 139, 935, 128, 80, a, s_, new=new)
-    b += segment(350, 1040, 1390, 118, "Message Broker · clúster RabbitMQ · exchanges topic duraderos · colas quórum con DLQ",
-                 "", ["+rabbitmq-1", "+rabbitmq-2", "+rabbitmq-3", "+Bootstrap de topología (one-shot)"], C_DATA, cols=4, new=True)
-    b += lines(1045, 1132, ["Cada cola tiene una réplica por nodo y confirma con mayoría (2 de 3)."], size=11, fill="#555", anchor="middle")
-    # Tiers
-    b += tier(90, 130, "Tier 1 · Cliente", ["Dispositivo del usuario:", "navegador, celular o", "terminal del administrador"])
-    b += tier(236, 668, "Tier 2 · Aplicación", ["Contenedores de borde,", "balanceo, descubrimiento,", "comunicación y lógica,",
-                                                 "cada uno en sus redes", "(réplicas ×3 en Gateway", "e Identity)"])
-    b += tier(920, 250, "Tier 3 · Datos", ["Almacenes con réplica,", "caché y clúster de", "mensajería en redes", "internas"])
-    # Sistema externo
-    b += (f'<rect x="1560" y="1188" width="180" height="62" rx="4" fill="#fff" stroke="#888" stroke-width="1.6" stroke-dasharray="6 4"/>'
-          + t(1650, 1212, "Registro externo", size=12.5, weight="600") + t(1650, 1229, "SOAP/XML · fuera de las capas", size=10, fill="#666"))
-    b += t(1550, 1222, "Lo usa Interop Adapter (Layer 2) por SOAP · mTLS", size=10.5, fill="#C2185B", anchor="end")
+    W, H = 1700, 1240
+    b = ""
+    # Capa 5 · Presentación
+    b += band(64, 150, 5, "Presentación", C_PRES)
+    b += box(222, 78, 700, 122, "Web SSR · Cliente navegador", "Next.js · TypeScript (en el navegador)",
+             ["UI hidratada para votantes y administradores.", "Ciega el token y cifra el voto antes de enviarlo.", "",
+              "Solo conoce la URL pública del WAF (:3000)."], inline_tech=True)
+    b += box(945, 78, 330, 122, "App móvil", "", ["Flutter · Dart", "", "Login, urnas abiertas, voto y recibo.",
+                                                  "Ciega el token y cifra el voto."], inline_tech=True)
+    b += box(1297, 78, 363, 122, "CLI administración", "", ["Java · picocli", "", "Usuarios, padrón, urnas y resultados.",
+                                                           "Solo rutas /api/... a través del WAF."], inline_tech=True)
+    # Capa 4 · Borde
+    b += band(248, 92, 4, "Borde", C_EDGE)
+    b += (f'<rect x="222" y="262" width="1438" height="66" rx="3" fill="#fff" stroke="#666" stroke-width="1.8"/>'
+          + t(236, 282, "WAF · reverse proxy de borde", size=14, weight="600", anchor="start")
+          + t(450, 282, "nginx + ModSecurity v3 · OWASP CRS 4.25", size=10.5, fill="#666", anchor="start"))
+    b += chip_row(236, 296, ["Única entrada publicada (:3000 web · :8088 API)", "Terminación TLS", "Inspección CRS → 403",
+                             "Audit log JSON", "Sobrescribe X-Forwarded-For", "Errores propios en JSON",
+                             "+Entrega la API a lb-gateway"], C_EDGE)
+    # Capa 3 · Comunicación
+    b += band(374, 270, 3, "Comunicación", C_COMM)
+    b += box(222, 388, 300, 104, "Web SSR · Servidor SSR", "", ["Next.js · TypeScript", "", "Renderiza páginas y hace de BFF:",
+                                                               "reenvía /api/* al Gateway."], inline_tech=True)
+    b += box(560, 388, 340, 104, "lb-gateway", "", ["nginx L4 (stream) · least_conn", "",
+                                                    "Reparte el TCP entre gateway-1..3; no abre el TLS.",
+                                                    "Solo usa las réplicas que Consul ve sanas."], new=True, inline_tech=True)
+    b += box(1330, 388, 330, 104, "Consul · registro de servicios", "", ["un servidor · API HTTPS 8501 (mTLS)", "",
+                                                                         "Registro y health check de las réplicas",
+                                                                         "de Gateway e Identity."], new=True, inline_tech=True)
+    b += arrow([(522, 440), (560, 440)])
+    b += arrow([(1330, 430), (900, 430)], color=TEAL, dashed=True, label="réplicas sanas", lx=1115, ly=422, anchor="middle")
+    b += box(222, 520, 250, 104, "lb-identity", "", ["nginx L4 · least_conn", "", "Reparte entre identity-1..3;",
+                                                     "upstream escrito por Consul."], new=True, inline_tech=True)
+    b += (f'<path d="M1480,492 L1480,506 L346,506 L346,520" fill="none" stroke="{TEAL}" stroke-width="1.8" '
+          f'stroke-dasharray="6 4" marker-end="url(#m{TEAL[1:]})"/>')
+    b += box(520, 528, 1140, 98, "API Gateway ×3 · reverse proxy de aplicación", "Node.js · TypeScript", (), new=True,
+             replicas=3, inline_tech=True)
+    b += chip_row(534, 560, ["Catálogo de rutas (allowlist)", "Validación JWT RS256 (JWKS)", "Sesión vigente en Identity",
+                             "Rol por ruta", "+Límite de tasa en Redis", "+Cache-aside (Redis)"], C_COMM)
+    b += chip_row(534, 590, ["+Circuit breaker por servicio", "+Invalidación por eventos", "+Aviso de logout entre réplicas",
+                             "Ruta anónima /api/ballots", "+Ruta /api/interop", "Respuestas saneadas"], C_COMM)
+    b += arrow([(730, 492), (730, 522)])
+    b += arrow([(520, 578), (472, 578)])
+    # Capa 2 · Lógica de negocio
+    b += band(678, 210, 2, "Lógica de negocio", C_LOGIC)
+    svc = [("Auth ×3", "Python · FastAPI", ["Usuarios, roles,", "login MFA y JWT"], True, 3),
+           ("Identity ×3", "Python · FastAPI", ["Padrón, elegibilidad", "y credencial anónima"], True, 3),
+           ("Blind Signature", "Python · FastAPI", ["Firma ciega RSA", "(RFC 9474)"], False, 1),
+           ("Interop Adapter", "Python · FastAPI", ["Padrón del registro", "SOAP → REST (ACL)"], True, 1),
+           ("Election", "Python · FastAPI", ["Urnas, opciones,", "reglas y llaves"], False, 1),
+           ("Ballot", "Go", ["Voto anónimo, token", "gastado y recibo"], False, 1),
+           ("Tally", "Go", ["Descifra y cuenta", "la urna cerrada"], False, 1),
+           ("Analytics", "Rust · axum", ["Participación y", "resultados"], False, 1),
+           ("Notifications", "Node.js · TypeScript", ["Registro de", "notificaciones"], False, 1)]
+    xs = [222 + k * 160 for k in range(9)]
+    cx = [x + 74 for x in xs]
+    b += (f'<rect x="214" y="704" width="324" height="166" rx="4" fill="none" stroke="#888" stroke-dasharray="5 3"/>'
+          + t(220, 698, "mismo despliegue: identity-1..3", size=10, fill="#555", anchor="start", style="italic"))
+    for (title, tech, desc, new, rep), x in zip(svc, xs):
+        b += box(x, 724, 148, 112, title, tech, desc, new=new, replicas=rep, size=13.5)
+    # Capa 3 → capa 2
+    b += arrow([(296, 624), (296, 718)])
+    b += arrow([(452, 624), (452, 718)], label="", lx=0, ly=0)
+    for c in (cx[3], cx[5], cx[6], cx[7], cx[8]):
+        b += arrow([(c, 626), (c, 718)])
+    b += arrow([(cx[4], 626), (cx[4], 718)], color="#999", dashed=True, label="sin ruta", lx=cx[4] + 6, ly=660,
+               lcolor="#777")
+    # usos dentro de la capa 2
+    b += arrow([(530, 826), (541, 826)]) + t(545, 850, "HTTP", size=10, fill="#444", anchor="start")
+    b += arrow([(1182, 790), (1171, 790)]) + t(1176, 850, "mTLS", size=10, fill="#444")
+    b += (f'<path d="M{cx[3] - 40},836 L{cx[3] - 40},874 L500,874 L500,838" fill="none" stroke="{MAGENTA}" '
+          f'stroke-width="1.8" marker-end="url(#m{MAGENTA[1:]})"/>' + t(640, 869, "REST · mTLS (token del admin)", size=10,
+                                                                         fill=MAGENTA))
+    b += (f'<path d="M470,836 L470,858 L1076,858 L1076,842" fill="none" stroke="#444" stroke-width="1.8" '
+          f'marker-end="url(#m444)"/>' + t(760, 852, "gRPC · mTLS (administración de urnas)", size=10, fill="#444"))
+    # Capa 1 · Datos y mensajería
+    b += band(922, 230, 1, "Datos y mensajería", C_DATA)
+    dbs = [(258, "Auth DB", "primario", False), (336, "Auth DB", "réplica", True), (416, "Census", "primario", False),
+           (494, "Census", "réplica", True), (cx[2], "Claves RSA", "volumen", False), (cx[4], "Elections", "PostgreSQL", False),
+           (cx[5], "Votes", "MongoDB (rs0)", False), (cx[7], "Results", "MongoDB", False), (cx[8], "Notif. record", "MongoDB", False)]
+    for c, title, sub_, new in dbs:
+        b += cyl(c, 940, 74 if c < 520 else 112, title, sub_, new=new)
+    b += arrow([(258, 836), (258, 934)])
+    b += arrow([(416, 836), (416, 934)])
+    b += t(297, 1020, "WAL", size=9.5, fill=BROWN) + t(455, 1020, "WAL", size=9.5, fill=BROWN)
+    b += arrow([(258, 998), (258, 1006), (336, 1006), (336, 998)], color=BROWN, width=1.6)
+    b += arrow([(416, 998), (416, 1006), (494, 1006), (494, 998)], color=BROWN, width=1.6)
+    for k in (2, 4, 5, 7, 8):
+        b += arrow([(cx[k], 836), (cx[k], 934)])
+    b += (f'<rect x="{cx[3] - 50}" y="944" width="100" height="48" rx="3" fill="none" stroke="#aaa" stroke-dasharray="4 3"/>'
+          + lines(cx[3], 964, ["sin almacén", "propio"], size=10, fill="#888", anchor="middle", step=13, style="italic"))
+    b += (f'<rect x="{cx[6] - 50}" y="944" width="100" height="48" rx="3" fill="none" stroke="#aaa" stroke-dasharray="4 3"/>'
+          + lines(cx[6], 964, ["sin almacén", "propio"], size=10, fill="#888", anchor="middle", step=13, style="italic"))
+    # Broker y Redis
+    b += (f'<rect x="600" y="1062" width="900" height="74" rx="3" fill="#F3E5F5" stroke="{NEW}" stroke-width="2.4"/>'
+          + t(1050, 1084, "Message Broker · clúster RabbitMQ (rabbitmq-1..3)", size=14, weight="600", fill=PURPLE)
+          + t(1050, 1102, "election.events · votes.events · tally.events · identity.events (exchanges topic duraderos)", size=10.5,
+              fill=PURPLE)
+          + t(1050, 1120, "colas quórum con DLQ: una réplica por nodo, confirma con mayoría (2 de 3)", size=10.5, fill=PURPLE))
+    for k, lab in ((4, "pub"), (5, "pub · sub"), (6, "pub"), (7, "sub"), (8, "sub")):
+        x = cx[k] + 40
+        b += arrow([(x, 836), (x, 1060)] if lab == "pub" else [(x, 1062), (x, 838)], color=PURPLE, width=1.6)
+        b += t(x - 4, 1056, lab, size=9.5, fill=PURPLE, anchor="end")
+    b += cyl(1590, 1066, 120, "Redis", "caché compartida", new=True, h=64)
+    b += (f'<path d="M1662,626 L1662,1044 L1636,1044 L1636,1064" fill="none" stroke="{RED}" stroke-width="1.8" '
+          f'marker-end="url(#m{RED[1:]})"/>' + t(1656, 1036, "TLS", size=9.5, fill=RED, anchor="end"))
+    b += lines(222, 1078, ["Cada servicio es dueño de su almacén:", "ningún otro servicio lo consulta.",
+                           "La réplica solo recibe el WAL", "de su primario."], size=10.5, fill="#444", step=15)
+    # Registro externo
+    b += (f'<rect x="222" y="1164" width="250" height="0" fill="none"/>')
+    for x in (572, 1110, 1478):
+        b += arrow([(x, 200), (x, 260)], label="HTTPS · TLS", lx=x + 8, ly=234)
+    b += arrow([(370, 328), (370, 386)], label="mTLS · web", lx=378, ly=360)
+    b += arrow([(710, 328), (710, 386)], label="mTLS · API", lx=718, ly=360)
     # Notación
-    nx, ny = 30, 1262
-    b += (f'<rect x="{nx}" y="{ny}" width="1730" height="56" fill="#fafafa" stroke="#ddd"/>'
-          + t(nx + 14, ny + 20, "Notación", size=12.5, anchor="start", weight="600")
-          + t(nx + 14, ny + 42, "Cada componente es un segmento de su layer. Relaciones: allowed-to-use-below (un layer usa el inferior) y "
-              "allowed-to-use (un segmento usa otro de su mismo layer); nunca hacia un layer superior.", size=11, anchor="start")
-          + f'<rect x="{nx + 1180}" y="{ny + 10}" width="22" height="14" fill="#fff" stroke="{NEW}" stroke-width="2"/>'
-          + t(nx + 1210, ny + 21, "Nuevo o cambiado en P4 (módulos con «+»)", size=11, anchor="start"))
-    return svg(W, H, "espivota · Vista por capas del sistema (Prototipo 4)", b)
+    ny = 1168
+    b += (f'<rect x="30" y="{ny}" width="1640" height="62" rx="4" fill="#fff" stroke="#ccc" stroke-width="1.5"/>'
+          + t(46, ny + 20, "Notación", size=13, weight="600", anchor="start"))
+    b += arrow([(46, ny + 42), (90, ny + 42)]) + t(100, ny + 46, "Puede usar (llamada síncrona hacia la capa inferior o dentro de la misma capa), por mTLS", size=11, anchor="start")
+    b += arrow([(640, ny + 42), (684, ny + 42)], color=PURPLE) + t(694, ny + 46, "Publica / consume eventos", size=11, anchor="start")
+    b += arrow([(880, ny + 42), (924, ny + 42)], color=TEAL, dashed=True) + t(934, ny + 46, "Lista de réplicas sanas (Consul)", size=11, anchor="start")
+    b += arrow([(1140, ny + 42), (1184, ny + 42)], color=BROWN) + t(1194, ny + 46, "Replicación (WAL)", size=11, anchor="start")
+    b += (f'<rect x="1330" y="{ny + 34}" width="26" height="16" fill="#fff" stroke="{NEW}" stroke-width="2.4"/>'
+          + t(1364, ny + 46, "Nuevo en P4 · ×3: réplicas", size=11, anchor="start"))
+    b += t(1660, ny + 20, "El registro externo (SOAP) no pertenece a ninguna capa: solo lo usa Interop Adapter.", size=10.5,
+           fill=MAGENTA, anchor="end")
+    return svg(W, H, "Votaciones (espivota) · Vista por capas del sistema (Prototipo 4)", b)
 
 
 # --- Capas internas de cada componente --------------------------------------------------
@@ -167,8 +273,10 @@ COLS = [  # (nombre, tecnología, capa del sistema, interfaz, aplicación, domin
     ("Notifications", "TypeScript", C_LOGIC, ["infrastructure/http", "rabbit-consumer"], ["application/", "notification-service"],
      ["domain/event", "domain/notification"], ["mongo-…-repo ▲", "config.ts (URIs)"], True),
 ]
-ROWS = [("Interfaz", "API, UI, CLI, consumidores", "#1E88E5"), ("Aplicación", "Casos de uso y orquestación", "#43A047"),
-        ("Dominio", "Reglas y entidades, sin E/S", "#F9A825"), ("Infraestructura", "BD, broker y clientes", "#EF6C00")]
+ROWS = [("Interfaz", "API, UI, CLI y consumidores", "#1E88E5", "#EAF3FC"),
+        ("Aplicación", "Casos de uso y orquestación", "#00A651", "#EAF7EE"),
+        ("Dominio", "Reglas, entidades, criptografía", "#F9A825", "#FFF8E1"),
+        ("Infraestructura", "Persistencia, mensajería, clientes", "#EF6C00", "#FFF3E0")]
 
 
 def build_internal() -> str:
@@ -185,22 +293,25 @@ def build_internal() -> str:
         b += (f'<rect x="{cx + 2}" y="{top}" width="{cw - 4}" height="40" fill="#fff" stroke="{NEW if new else "#bbb"}" '
               f'stroke-width="{2 if new else 1}"/>' + t(cx + cw / 2, top + 18, name, size=12, weight="600")
               + t(cx + cw / 2, top + 33, tech, size=10, fill="#666"))
-    for r, (rname, rdesc, rcolor) in enumerate(ROWS):
+    for r, (rname, rdesc, rcolor, rfill) in enumerate(ROWS):
         ry = top + 50 + r * (rh + 22)
-        b += (f'<rect x="30" y="{ry}" width="{x0 - 40}" height="{rh}" rx="4" fill="#fff" stroke="{rcolor}" stroke-width="2"/>'
-              + t(42, ry + 24, rname, size=13, anchor="start", weight="600") + t(42, ry + 42, rdesc, size=10, fill="#555", anchor="start"))
-        b += f'<rect x="{x0}" y="{ry}" width="{len(COLS) * cw}" height="{rh}" rx="4" fill="none" stroke="{rcolor}" stroke-width="2"/>'
+        b += (f'<rect x="30" y="{ry}" width="{x0 + len(COLS) * cw - 30}" height="{rh}" rx="4" fill="{rfill}" '
+              f'stroke="{rcolor}" stroke-width="2"/>'
+              + t(42, ry + 24, rname, size=13.5, anchor="start", weight="600") + t(42, ry + 42, rdesc, size=10, fill="#555", anchor="start"))
         for k, col in enumerate(COLS):
             cell = col[3 + r]
             cx = x0 + k * cw
             if cell is None:
-                b += t(cx + cw / 2, ry + rh / 2 + 4, "— fusionada", size=10, fill="#999", style="italic")
+                b += (f'<rect x="{cx + 4}" y="{ry + 8}" width="{cw - 8}" height="{rh - 16}" rx="3" fill="none" '
+                      f'stroke="#bbb" stroke-dasharray="4 3"/>'
+                      + t(cx + cw / 2, ry + rh / 2 + 4, "— fusionada", size=10, fill="#999", style="italic"))
             else:
-                b += (f'<rect x="{cx + 4}" y="{ry + 8}" width="{cw - 8}" height="{rh - 16}" rx="3" fill="#fff" stroke="#ddd"/>'
-                      + lines(cx + cw / 2, ry + 28, cell, size=10, anchor="middle", step=14))
+                b += (f'<rect x="{cx + 4}" y="{ry + 8}" width="{cw - 8}" height="{rh - 16}" rx="3" fill="#fff" stroke="{rcolor}" stroke-width="1.3"/>'
+                      + lines(cx + 9, ry + 26, cell, size=10, anchor="start", step=14))
         if r < 3:
-            b += t(70, ry + rh + 16, "▼ usa", size=10.5, fill="#555", anchor="start")
+            b += (f'<path d="M118,{ry + rh + 2} L132,{ry + rh + 2} L125,{ry + rh + 16} z" fill="#333"/>'
+                  + t(138, ry + rh + 14, "usa", size=10, fill="#333", anchor="start"))
     b += (f'<rect x="30" y="{IH - 62}" width="1740" height="44" fill="#fafafa" stroke="#ddd"/>'
           + t(44, IH - 34, "Cada fila es una capa interna; cada capa usa solo las inferiores. «— fusionada»: el componente no separa esa capa. "
               "▲ inversión de dependencias. Recuadro azul: componente con módulos nuevos en P4.", size=11, anchor="start"))
-    return svg(IW, IH, "espivota · Capas internas de cada componente (Prototipo 4)", b)
+    return svg(IW, IH, "Votaciones (espivota) · Capas internas de cada componente (Prototipo 4)", b)

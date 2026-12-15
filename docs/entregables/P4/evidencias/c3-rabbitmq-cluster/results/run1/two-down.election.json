@@ -1,0 +1,170 @@
+{
+  "label": "two-down",
+  "election_id": "6",
+  "election_name": "C3 two-down 1797307918",
+  "gateway": "https://localhost:8088",
+  "voters": [
+    {
+      "username": "c3-two-down-c2cea7db-1",
+      "user_id": 135
+    },
+    {
+      "username": "c3-two-down-c2cea7db-2",
+      "user_id": 136
+    },
+    {
+      "username": "c3-two-down-c2cea7db-3",
+      "user_id": 137
+    },
+    {
+      "username": "c3-two-down-c2cea7db-4",
+      "user_id": 138
+    },
+    {
+      "username": "c3-two-down-c2cea7db-5",
+      "user_id": 139
+    },
+    {
+      "username": "c3-two-down-c2cea7db-6",
+      "user_id": 140
+    },
+    {
+      "username": "c3-two-down-c2cea7db-7",
+      "user_id": 141
+    },
+    {
+      "username": "c3-two-down-c2cea7db-8",
+      "user_id": 142
+    },
+    {
+      "username": "c3-two-down-c2cea7db-9",
+      "user_id": 143
+    },
+    {
+      "username": "c3-two-down-c2cea7db-10",
+      "user_id": 144
+    },
+    {
+      "username": "c3-two-down-c2cea7db-11",
+      "user_id": 145
+    },
+    {
+      "username": "c3-two-down-c2cea7db-12",
+      "user_id": 146
+    },
+    {
+      "username": "c3-two-down-c2cea7db-13",
+      "user_id": 147
+    },
+    {
+      "username": "c3-two-down-c2cea7db-14",
+      "user_id": 148
+    },
+    {
+      "username": "c3-two-down-c2cea7db-15",
+      "user_id": 149
+    },
+    {
+      "username": "c3-two-down-c2cea7db-16",
+      "user_id": 150
+    },
+    {
+      "username": "c3-two-down-c2cea7db-17",
+      "user_id": 151
+    },
+    {
+      "username": "c3-two-down-c2cea7db-18",
+      "user_id": 152
+    },
+    {
+      "username": "c3-two-down-c2cea7db-19",
+      "user_id": 153
+    },
+    {
+      "username": "c3-two-down-c2cea7db-20",
+      "user_id": 154
+    },
+    {
+      "username": "c3-two-down-c2cea7db-21",
+      "user_id": 155
+    },
+    {
+      "username": "c3-two-down-c2cea7db-22",
+      "user_id": 156
+    },
+    {
+      "username": "c3-two-down-c2cea7db-23",
+      "user_id": 157
+    },
+    {
+      "username": "c3-two-down-c2cea7db-24",
+      "user_id": 158
+    },
+    {
+      "username": "c3-two-down-c2cea7db-25",
+      "user_id": 159
+    },
+    {
+      "username": "c3-two-down-c2cea7db-26",
+      "user_id": 160
+    },
+    {
+      "username": "c3-two-down-c2cea7db-27",
+      "user_id": 161
+    },
+    {
+      "username": "c3-two-down-c2cea7db-28",
+      "user_id": 162
+    },
+    {
+      "username": "c3-two-down-c2cea7db-29",
+      "user_id": 163
+    },
+    {
+      "username": "c3-two-down-c2cea7db-30",
+      "user_id": 164
+    },
+    {
+      "username": "c3-two-down-c2cea7db-31",
+      "user_id": 165
+    },
+    {
+      "username": "c3-two-down-c2cea7db-32",
+      "user_id": 166
+    },
+    {
+      "username": "c3-two-down-c2cea7db-33",
+      "user_id": 167
+    },
+    {
+      "username": "c3-two-down-c2cea7db-34",
+      "user_id": 168
+    },
+    {
+      "username": "c3-two-down-c2cea7db-35",
+      "user_id": 169
+    },
+    {
+      "username": "c3-two-down-c2cea7db-36",
+      "user_id": 170
+    },
+    {
+      "username": "c3-two-down-c2cea7db-37",
+      "user_id": 171
+    },
+    {
+      "username": "c3-two-down-c2cea7db-38",
+      "user_id": 172
+    },
+    {
+      "username": "c3-two-down-c2cea7db-39",
+      "user_id": 173
+    },
+    {
+      "username": "c3-two-down-c2cea7db-40",
+      "user_id": 174
+    }
+  ],
+  "gateway_admin": "admin1",
+  "prepared_at": "2026-12-15T04:12:12Z"
+}
