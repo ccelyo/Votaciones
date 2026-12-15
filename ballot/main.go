@@ -126,17 +126,21 @@ func run(logger *slog.Logger) error {
 		receiptKey,
 	)
 	var publisher httpapi.VotePublisher
-	if uri := strings.TrimSpace(os.Getenv("BALLOT_RABBITMQ_URI")); uri != "" {
-		connected, err := dialPublisher(ctx, uri)
+	rabbitURIs := events.URIs(
+		os.Getenv("BALLOT_RABBITMQ_URIS"),
+		os.Getenv("BALLOT_RABBITMQ_URI"),
+	)
+	if len(rabbitURIs) > 0 {
+		connected, err := dialPublisher(ctx, rabbitURIs)
 		if err != nil {
 			return err
 		}
 		defer connected.Close()
 		publisher = connected
-		logger.Info("votes.cast publisher connected", "exchange", events.VotesExchange)
-		go consumeElections(ctx, uri, elections, logger)
+		logger.Info("votes.cast publisher connected", "exchange", events.VotesExchange, "amqp_nodes", len(rabbitURIs))
+		go consumeElections(ctx, rabbitURIs, elections, logger)
 	} else {
-		logger.Warn("BALLOT_RABBITMQ_URI is not set; accepted ballots will not publish votes.cast or consume election.events")
+		logger.Warn("BALLOT_RABBITMQ_URIS is not set; accepted ballots will not publish votes.cast or consume election.events")
 	}
 	var grpcOptions []grpc.ServerOption
 	if grpcTLS != nil {
@@ -230,12 +234,12 @@ func httpListenAddress() string {
 	return envOr("BALLOT_HTTP_ADDR", defaultHTTPAddress)
 }
 
-func consumeElections(ctx context.Context, uri string, store election.Store, logger *slog.Logger) {
+func consumeElections(ctx context.Context, uris []string, store election.Store, logger *slog.Logger) {
 	for {
 		if ctx.Err() != nil {
 			return
 		}
-		consumer, err := events.DialElectionConsumer(uri)
+		consumer, err := events.DialElectionConsumer(uris...)
 		if err != nil {
 			logger.Error("election consumer dial failed", "error", err)
 			if !wait(ctx, 5*time.Second) {
@@ -278,10 +282,10 @@ func wait(ctx context.Context, delay time.Duration) bool {
 	}
 }
 
-func dialPublisher(ctx context.Context, uri string) (*events.Publisher, error) {
+func dialPublisher(ctx context.Context, uris []string) (*events.Publisher, error) {
 	var last error
 	for attempt := 0; attempt < 12; attempt++ {
-		publisher, err := events.Dial(uri)
+		publisher, err := events.Dial(uris...)
 		if err == nil {
 			return publisher, nil
 		}

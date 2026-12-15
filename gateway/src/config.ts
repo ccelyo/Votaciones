@@ -26,6 +26,7 @@ export interface GatewayConfig {
   redisCertFile?: string;
   redisKeyFile?: string;
   rabbitmqUrl?: string;
+  rabbitmqUrls: string[];
   tlsRequired: boolean;
   tlsCertFile?: string;
   tlsKeyFile?: string;
@@ -107,6 +108,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): GatewayConfig 
   const redisCertFile = env.GATEWAY_REDIS_TLS_CERT_FILE?.trim();
   const redisKeyFile = env.GATEWAY_REDIS_TLS_KEY_FILE?.trim();
   const rabbitmqUrl = env.GATEWAY_RABBITMQ_URL?.trim();
+  const rabbitmqUrls = list(env.GATEWAY_RABBITMQ_URIS);
+  if (rabbitmqUrls.length === 0 && rabbitmqUrl) rabbitmqUrls.push(rabbitmqUrl);
 
   if (redisUrl) {
     if (new URL(redisUrl).protocol !== "rediss:") {
@@ -116,8 +119,10 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): GatewayConfig 
       throw new Error("GATEWAY_REDIS_URL requiere GATEWAY_REDIS_TLS_CA_FILE, _CERT_FILE y _KEY_FILE");
     }
   }
-  if (rabbitmqUrl && !["amqp:", "amqps:"].includes(new URL(rabbitmqUrl).protocol)) {
-    throw new Error("GATEWAY_RABBITMQ_URL debe usar amqp:// o amqps://");
+  for (const url of rabbitmqUrls) {
+    if (!["amqp:", "amqps:"].includes(new URL(url).protocol)) {
+      throw new Error("GATEWAY_RABBITMQ_URL/URIS debe usar amqp:// o amqps://");
+    }
   }
 
   if (tlsRequired && (!tlsCertFile || !tlsKeyFile || !tlsClientCaFile)) {
@@ -172,6 +177,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): GatewayConfig 
     redisCertFile,
     redisKeyFile,
     rabbitmqUrl,
+    rabbitmqUrls,
     tlsRequired,
     tlsCertFile,
     tlsKeyFile,

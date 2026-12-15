@@ -33,8 +33,16 @@ class Settings(BaseSettings):
     auto_create_tables: bool = False
 
     # RabbitMQ. Vacío desactiva la publicación: los eventos quedan en el outbox.
+    # ``rabbitmq_uris`` (lista separada por comas) tiene prioridad; la URI
+    # singular se conserva para ejecuciones locales y pruebas.
+    rabbitmq_uris: str = ""
     rabbitmq_uri: str = "amqp://guest:guest@localhost:5672/%2f"
     exchange: str = "election.events"
+
+    @property
+    def amqp_uris(self) -> list[str]:
+        raw = self.rabbitmq_uris or self.rabbitmq_uri
+        return [uri.strip() for uri in raw.split(",") if uri.strip()]
     # Cada cuánto revisa el publicador el outbox y las urnas vencidas.
     relay_interval_seconds: float = 1.0
     relay_batch_size: int = 100

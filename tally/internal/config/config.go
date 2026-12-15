@@ -31,7 +31,7 @@ type Config struct {
 	BallotTLSKeyFile  string
 	BallotURL         string
 	BallotToken       string
-	RabbitMQURI       string
+	RabbitMQURIs      []string
 	Exchange          string
 	PrivateKey        []byte
 	AllowPlaintext    bool
@@ -70,7 +70,10 @@ func Load() (Config, error) {
 		BallotTLSKeyFile:  strings.TrimSpace(os.Getenv("BALLOT_TLS_KEY_FILE")),
 		BallotURL:         strings.TrimRight(envOr("BALLOT_URL", defaultBallotURL), "/"),
 		BallotToken:       strings.TrimSpace(os.Getenv("TALLY_BALLOT_TOKEN")),
-		RabbitMQURI:       envOr("TALLY_RABBITMQ_URI", envOr("RABBITMQ_URI", defaultRabbitMQURI)),
+		RabbitMQURIs: splitURIs(envOr(
+			"TALLY_RABBITMQ_URIS",
+			envOr("TALLY_RABBITMQ_URI", envOr("RABBITMQ_URI", defaultRabbitMQURI)),
+		)),
 		Exchange:          envOr("TALLY_EXCHANGE", defaultExchange),
 		AllowPlaintext:    allowPlaintext,
 		HTTPTimeout:       httpTimeout,
@@ -133,6 +136,16 @@ func envOr(name, fallback string) string {
 		return value
 	}
 	return fallback
+}
+
+func splitURIs(value string) []string {
+	var uris []string
+	for _, item := range strings.Split(value, ",") {
+		if item = strings.TrimSpace(item); item != "" {
+			uris = append(uris, item)
+		}
+	}
+	return uris
 }
 
 func boolEnv(name string, fallback bool) (bool, error) {

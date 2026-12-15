@@ -25,7 +25,31 @@ pub const QUEUE: &str = "analytics.events";
 pub const DEAD_LETTER_EXCHANGE: &str = "analytics.dlx";
 pub const DEAD_LETTER_QUEUE: &str = "analytics.events.dlq";
 
-const MAX_BACKOFF: Duration = Duration::from_secs(30);
+const MAX_BACKOFF: Duration = Duration::from_secs(5);
+
+/// Candidates from the plural variable, falling back to the singular one.
+pub fn parse_uris(plural: &str, singular: &str, default: &str) -> Vec<String> {
+    let raw = if plural.trim().is_empty() { singular } else { plural };
+    let mut uris: Vec<String> = raw
+        .split(',')
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .map(str::to_owned)
+        .collect();
+    if uris.is_empty() {
+        uris.push(default.to_owned());
+    }
+    uris
+}
+
+fn quorum_args() -> FieldTable {
+    let mut args = FieldTable::default();
+    args.insert(
+        "x-queue-type".into(),
+        AMQPValue::LongString("quorum".into()),
+    );
+    args
+}
 
 /// Declara exchanges, cola, DLQ y bindings. Es idempotente: cualquier servicio
 /// puede declarar los mismos exchanges con las mismas opciones.
@@ -63,7 +87,7 @@ pub async fn declare_topology(channel: &Channel) -> lapin::Result<()> {
         ..Default::default()
     };
     channel
-        .queue_declare(DEAD_LETTER_QUEUE, durable_queue, FieldTable::default())
+        .queue_declare(DEAD_LETTER_QUEUE, durable_queue, quorum_args())
         .await?;
     channel
         .queue_bind(
@@ -75,7 +99,7 @@ pub async fn declare_topology(channel: &Channel) -> lapin::Result<()> {
         )
         .await?;
 
-    let mut args = FieldTable::default();
+    let mut args = quorum_args();
     args.insert(
         "x-dead-letter-exchange".into(),
         AMQPValue::LongString(DEAD_LETTER_EXCHANGE.into()),
@@ -146,22 +170,26 @@ pub async fn apply(store: &Store, envelope: &Envelope, event: &Event) -> crate::
 }
 
 pub struct Consumer {
-    pub uri: String,
+    pub uris: Vec<String>,
+    pub next: usize,
     pub prefetch: u16,
     pub store: Store,
     pub ready: Arc<AtomicBool>,
 }
 
 impl Consumer {
-    /// Consume hasta que `shutdown` cambie, reconectando con backoff exponencial.
-    pub async fn run(self, mut shutdown: watch::Receiver<bool>) {
-        let mut backoff = Duration::from_secs(1);
+    /// Consume hasta que `shutdown` cambie, rotando de nodo y reconectando con
+    /// backoff exponencial.
+    pub async fn run(mut self, mut shutdown: watch::Receiver<bool>) {
+        let mut backoff = Duration::from_millis(500);
         loop {
-            let session = self.consume(&mut shutdown);
-            match session.await {
+            match self.consume(&mut shutdown).await {
                 Ok(()) => break,
                 Err(e) => {
                     self.ready.store(false, Ordering::Relaxed);
+                    if !self.uris.is_empty() {
+                        self.next = (self.next + 1) % self.uris.len();
+                    }
                     tracing::warn!(error = %e, retry_in = ?backoff, "rabbitmq connection lost");
                 }
             }
@@ -174,8 +202,13 @@ impl Consumer {
         self.ready.store(false, Ordering::Relaxed);
     }
 
-    async fn consume(&self, shutdown: &mut watch::Receiver<bool>) -> lapin::Result<()> {
-        let connection = Connection::connect(&self.uri, ConnectionProperties::default()).await?;
+    async fn consume(&mut self, shutdown: &mut watch::Receiver<bool>) -> lapin::Result<()> {
+        let uri = self
+            .uris
+            .get(self.next % self.uris.len().max(1))
+            .cloned()
+            .ok_or_else(|| lapin::Error::InvalidChannelState(lapin::ChannelState::Closed))?;
+        let connection = Connection::connect(&uri, ConnectionProperties::default()).await?;
         let channel = connection.create_channel().await?;
         declare_topology(&channel).await?;
         channel
@@ -229,5 +262,28 @@ impl Consumer {
                 },
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::parse_uris;
+
+    #[test]
+    fn plural_uris_are_trimmed_and_split() {
+        let uris = parse_uris(" amqp://a:5672 , amqp://b:5672 ,, ", "amqp://legacy", "amqp://default");
+        assert_eq!(uris, vec!["amqp://a:5672", "amqp://b:5672"]);
+    }
+
+    #[test]
+    fn singular_uri_is_the_fallback() {
+        let uris = parse_uris("", "amqp://legacy:5672", "amqp://default");
+        assert_eq!(uris, vec!["amqp://legacy:5672"]);
+    }
+
+    #[test]
+    fn default_is_used_when_both_are_empty() {
+        let uris = parse_uris("", "", "amqp://default");
+        assert_eq!(uris, vec!["amqp://default"]);
     }
 }
