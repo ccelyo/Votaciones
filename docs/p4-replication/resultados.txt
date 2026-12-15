@@ -1,0 +1,75 @@
+C1 · Replication (Warm Spare) · Gateway https://localhost:8088 · 2026-12-13 20:49:37
+
+1. Topología antes de la falla
+  auth: primario registrado = postgres
+    postgres                 primario → réplicas: postgres-replica streaming (retraso 0 bytes)
+    postgres-replica         réplica → última transacción replicada hace 52 s
+  census: primario registrado = postgres-census
+    postgres-census          primario → réplicas: postgres-census-replica streaming (retraso 0 bytes)
+    postgres-census-replica  réplica → última transacción replicada hace 54 s
+  [OK] auth: hay primario registrado (postgres)
+  [OK] auth: postgres replica en streaming hacia postgres-replica
+  [OK] census: hay primario registrado (postgres-census)
+  [OK] census: postgres-census replica en streaming hacia postgres-census-replica
+
+2. Fila testigo en cada primario (RPO)
+  [OK] auth: la fila c1-46872872 llega a postgres-replica (≈ 278 ms, incluye docker exec)
+  [OK] census: la fila c1-46872872 llega a postgres-census-replica (≈ 215 ms, incluye docker exec)
+
+3. Antes de la falla: login completo y padrón
+  [OK] login de votante1 (contraseña + MFA)
+  [OK] login de admin1
+  [AVISO] No hay elecciones en Auth: el padrón se verifica solo por SQL
+
+4. Falla: docker compose kill postgres postgres-census
+  Las sondas ya fallan: 2 respuestas de error de /me tras la caída
+
+5. Failover (python postgres-ha/failover.py all)
+  [auth] primario registrado: postgres · se promueve: postgres-replica
+  [auth] 1/3 postgres ya está caído
+  [auth] 2/3 registrando postgres-replica como primario en /ha/auth.primary
+  [auth] 3/3 promoviendo postgres-replica (pg_promote)
+  [auth] postgres-replica es el nuevo primario (1.5 s). Identity se reconecta sola.
+  [census] primario registrado: postgres-census · se promueve: postgres-census-replica
+  [census] 1/3 postgres-census ya está caído
+  [census] 2/3 registrando postgres-census-replica como primario en /ha/census.primary
+  [census] 3/3 promoviendo postgres-census-replica (pg_promote)
+  [census] postgres-census-replica es el nuevo primario (1.2 s). Identity se reconecta sola.
+
+6. Recuperación
+  [OK] GET /api/auth/me vuelve a responder 200 (sesión creada ANTES de la falla)
+  [OK] POST /api/auth/login vuelve a responder 200
+  Caída → fin del failover: 4.5 s  (detección 1.8 s + script 2.7 s)
+  RTO (GET /api/auth/me): 3.6 s desde la caída hasta la primera respuesta 200
+    sin reiniciar Identity ni cambiar su DATABASE_URL (se reconecta sola al nodo promovido)
+  RTO (POST /api/auth/login, sonda cada 4 s): 5.0 s desde la caída
+  Línea de tiempo /me desde la caída:   200×2 → 502×5 → 200×6
+  Línea de tiempo login desde la caída: 502×1 → 200×1
+  Respuestas con error de /me: 5 de 13 · 429 (límite de tasa) ignorados: 0
+
+7. Datos tras la promoción (RPO y escritura)
+  [OK] auth: el primario registrado ahora es postgres-replica
+  [OK] auth: la fila testigo c1-46872872 sigue en postgres-replica (no se perdió ningún commit confirmado)
+  [OK] auth: postgres-replica acepta escrituras
+  [OK] census: el primario registrado ahora es postgres-census-replica
+  [OK] census: la fila testigo c1-46872872 sigue en postgres-census-replica (no se perdió ningún commit confirmado)
+  [OK] census: postgres-census-replica acepta escrituras
+  [OK] login completo de votante1 contra el nodo promovido (crea reto MFA y sesión)
+  [AVISO] No hay elecciones en Auth: el padrón se verifica solo por SQL
+
+8. Reincorporación de los primarios caídos como réplicas (pg_rewind)
+  [auth] reincorporando postgres como réplica de postgres-replica
+  [auth] postgres replica de nuevo desde postgres-replica
+  [OK] auth: postgres vuelve como réplica de postgres-replica
+  [census] reincorporando postgres-census como réplica de postgres-census-replica
+  [census] postgres-census replica de nuevo desde postgres-census-replica
+  [OK] census: postgres-census vuelve como réplica de postgres-census-replica
+
+  auth: primario registrado = postgres-replica
+    postgres                 réplica → última transacción replicada hace 12 s
+    postgres-replica         primario → réplicas: postgres streaming (retraso 0 bytes)
+  census: primario registrado = postgres-census-replica
+    postgres-census          réplica → última transacción replicada hace 14 s
+    postgres-census-replica  primario → réplicas: postgres-census streaming (retraso 0 bytes)
+
+Resultado: 19 OK, 0 FALLA
