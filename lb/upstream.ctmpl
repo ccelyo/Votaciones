@@ -1,0 +1,30 @@
+{{- /*
+  Plantilla de consul-template (Prototipo 4, Service Discovery + Load Balancer).
+  Se vuelve a generar cada vez que cambia el conjunto de instancias SANAS del
+  servicio LB_SERVICE en Consul, y nginx recarga la configuración sin cortar
+  conexiones. `service "x|passing"` solo devuelve instancias cuyo health check
+  está en passing: una réplica caída o colgada sale de aquí sola.
+*/ -}}
+{{- $svc := env "LB_SERVICE" -}}
+# Generado por consul-template desde Consul: instancias sanas de '{{ $svc }}'.
+upstream backend {
+    least_conn;
+{{- range service (printf "%s|passing" $svc) }}
+    server {{ .Address }}:{{ .Port }} max_fails=1 fail_timeout=5s;  # instance={{ .ID }}
+{{- else }}
+    # Ninguna instancia sana: conexión rechazada al instante en lugar de esperar.
+    server 127.0.0.1:1;  # no-healthy-instances
+{{- end }}
+}
+
+server {
+    listen {{ env "LB_PORT" }};
+    proxy_pass backend;
+    proxy_connect_timeout 1s;
+    proxy_timeout {{ or (env "LB_PROXY_TIMEOUT") "120s" }};
+    # Si una instancia no acepta la conexión (cayó antes de que Consul lo detecte),
+    # se intenta con la siguiente: la petición no se pierde.
+    proxy_next_upstream on;
+    proxy_next_upstream_tries 3;
+    access_log /dev/stdout lb;
+}

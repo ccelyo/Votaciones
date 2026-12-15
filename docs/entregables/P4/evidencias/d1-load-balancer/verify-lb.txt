@@ -1,0 +1,47 @@
+Verificación del escenario D1 (Load Balancer) — lb/scripts/verify-lb.sh
+Guardado (UTC) minutos después de la ejecución: 2026-12-14T18:52:21Z
+Rama/commit:  feat/ballot-app-movil 4d6de69 (+ cambios sin confirmar de D1)
+Docker:       29.6.1 · 5.3.0
+Proyecto:     votaciones-perf (docker-compose.yml + performance-tests/deploy/docker-compose.perf.yml), con los sidecars *-fw activos
+Comando:      P=votaciones-perf bash lb/scripts/verify-lb.sh
+
+
+== 1. Configuración de nginx ==
+  PASS  lb-gateway: nginx -t
+  PASS  lb-identity: nginx -t
+  PASS  lb-gateway usa least_conn
+  PASS  lb-identity usa least_conn
+
+== 2. Aislamiento: solo se llega a las réplicas por su balanceador ==
+  PASS  WAF resuelve lb-gateway
+  PASS  WAF NO resuelve gateway-1 (sin red común)
+  PASS  WAF NO resuelve identity-1
+  PASS  Gateway resuelve lb-identity
+  PASS  Gateway NO resuelve identity-1 (sin red común)
+
+== 3. mTLS y lista de clientes ==
+  PASS  lb-gateway rechaza al cliente sin certificado (HTTP 400)
+  PASS  WAF (CN=waf) llega al Gateway a través de lb-gateway: HTTP 200
+  PASS  cliente válido pero fuera de la lista (CN=lb-gateway): HTTP 403
+  PASS  lb-identity solo admite CN=gateway: HTTP 403 para CN=lb-identity
+  PASS  camino completo WAF -> lb-gateway -> gateway -> lb-identity -> identity: /api/auth/me sin token = 401
+
+== 4. Reparto least_conn (60 peticiones) ==
+  lb-gateway -> -=1 gateway-1=20 gateway-2=20 gateway-3=21
+  PASS  60/60 respuestas 200
+  PASS  las tres réplicas del Gateway reciben tráfico
+  PASS  los logs del balanceador no incluyen rutas, IP ni cabeceras
+
+== 5. Falla de una réplica del Gateway (kill gateway-2) ==
+  lb-gateway -> gateway-1=31 gateway-3=30
+  PASS  con gateway-2 caída: 60/60 respuestas 200 (el balanceador reintenta y la saca de rotación)
+  PASS  gateway-2 no atiende peticiones mientras está caída
+  lb-gateway tras recuperarla -> gateway-1=20 gateway-2=20 gateway-3=21
+  PASS  gateway-2 vuelve a recibir tráfico sin recargar nginx
+
+== 6. Falla de una réplica de Identity (kill identity-2), con sesión real ==
+  PASS  login + MFA por WAF -> lb-gateway -> gateway -> lb-identity
+  lb-identity -> identity-1=20 identity-3=21
+  PASS  con identity-2 caída: 40/40 GET /api/auth/me = 200
+
+Resultado: todas las comprobaciones pasaron.

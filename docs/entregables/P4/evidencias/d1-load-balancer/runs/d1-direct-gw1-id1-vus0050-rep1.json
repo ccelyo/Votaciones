@@ -1,0 +1,37 @@
+{
+  "mode": "level",
+  "cache_mode": "not-applicable",
+  "replicas_gateway": 1,
+  "replicas_identity": 1,
+  "entry": "lb-gateway",
+  "generator_colocated": true,
+  "target_path": "/api/auth/me",
+  "vus": 50,
+  "ramp_s": 10,
+  "hold_s": 30,
+  "tokens": 14,
+  "base_url_host": "lb-gateway",
+  "started_at": "2026-12-14T19:44:46.938Z",
+  "sustain": {
+    "requests": 10106,
+    "throughput_rps": 336.8666666666667,
+    "ok_rps": 336.8666666666667,
+    "error_rate": 0,
+    "status": {
+      "0": 0,
+      "429": 0,
+      "2xx": 10106,
+      "4xx": 0,
+      "5xx": 0
+    },
+    "latency_ms": {
+      "avg": 148.07208589521045,
+      "min": 38.964291,
+      "p50": 135.72891650000003,
+      "p90": 224.7778335,
+      "p95": 261.61794799999996,
+      "p99": 349.01412024999996,
+      "max": 606.366501
+    }
+  }
+}

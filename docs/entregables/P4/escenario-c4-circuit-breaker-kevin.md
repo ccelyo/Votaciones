@@ -161,7 +161,7 @@ Esta comparación mezcla tres efectos (timeout corto, reintentos y circuito). Po
 
 - Se midió una sola falla (servicio colgado con `pause`), una ruta y una carga de 60 peticiones. No se midió una falla breve ni un servicio detenido (`stop`), que rechaza la conexión de inmediato.
 - Hubo dos repeticiones por configuración. Las diferencias entre series son pequeñas, pero no hay análisis estadístico. Los números absolutos dependen de la máquina (Docker Desktop en Windows).
-- El patrón no está integrado todavía con el Cache-Aside (PR #51, con conflictos triviales en `app.ts`), con el balanceador (D1) ni con Consul (C2). La ruta medida no está en la caché del PR #51.
+- Las mediciones son de la topología anterior a D1, D2 y C2 (`bbc0dd5` sobre `c71ea1c`). Desde entonces, el patrón convive en `main` con el Cache-Aside (PR #51), `lb-gateway` y `lb-identity` (D1) y Consul (C2). Con el balanceador cambia el reparto entre réplicas, y las rutas cacheadas pueden responder desde Redis sin pasar por el circuito. La ruta medida no se cachea. La demo comparativa no se repitió sobre la topología integrada.
 - Los parámetros son fijos por configuración, iguales para todos los servicios, y no se adaptan a la latencia de cada uno.
 
 **Hallazgos de la medición**

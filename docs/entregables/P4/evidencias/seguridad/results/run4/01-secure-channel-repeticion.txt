@@ -1,0 +1,104 @@
+Secure Channel (topología integrada) · 2026-12-15T00:50:09Z · commit 058e0e8
+1. Cliente -> WAF (puertos publicados)
+  [OK]    localhost:8088: TLSv1.3, certificado verificado con la CA local (Verify return code: 0)
+  [OK]    localhost:3000: TLSv1.3, certificado verificado con la CA local (Verify return code: 0)
+  [OK]    localhost:8088 acepta TLS 1.2 (mínimo configurado)
+  [OK]    localhost:8088 rechaza TLS 1.1 (alert protocol version
+alert number )
+  [OK]    HTTP plano a localhost:8088 → 400 (no se sirve sin TLS)
+  [OK]    sin confiar en la CA local, el cliente no acepta el certificado del WAF (curl exit 60)
+2. WAF -> gateway (alias de lb-gateway, capa 4; el Gateway solo admite los SAN waf, platform y gateway)
+  [OK]    waf -> gateway con certificado de cliente del WAF → HTTP 200
+  [OK]    waf -> gateway SIN certificado de cliente → rechazado (sin respuesta HTTP, curl exit 56)
+  [OK]    waf -> gateway por HTTP plano → rechazado (curl exit 52)
+  [OK]    waf -> gateway sin confiar en la CA → certificado no verificado (curl exit 60)
+  [OK]    waf -> gateway con un certificado válido de OTRO servicio (ballot) → rechazado (sin respuesta HTTP, curl exit 56)
+  [OK]    el certificado que recibe el WAF es el del Gateway (DNS:gateway, DNS:gateway-1, DNS:gateway-2, DNS:gateway-3, DNS:localhost, IP Address:127.0.0.1): lb-gateway no termina TLS, el mTLS es extremo a extremo
+  [OK]    platform -> gateway con certificado de Platform → HTTP 200
+3. lb-gateway -> gateway-1..3 (red lb-gw-net; el balanceador reenvía el mTLS del cliente)
+  [OK]    gateway-1 (10.89.71.5) con certificado del WAF → HTTP 200
+  [OK]    gateway-1 SIN certificado de cliente → rechazado (sin respuesta HTTP, curl exit 56)
+  [OK]    gateway-1 con un certificado válido de OTRO servicio (ballot) → rechazado (sin respuesta HTTP, curl exit 56)
+  [OK]    gateway-1 por HTTP plano → rechazado (curl exit 52)
+  [OK]    gateway-2 (10.89.71.4) con certificado del WAF → HTTP 200
+  [OK]    gateway-2 SIN certificado de cliente → rechazado (sin respuesta HTTP, curl exit 56)
+  [OK]    gateway-2 con un certificado válido de OTRO servicio (ballot) → rechazado (sin respuesta HTTP, curl exit 56)
+  [OK]    gateway-2 por HTTP plano → rechazado (curl exit 52)
+  [OK]    gateway-3 (10.89.71.3) con certificado del WAF → HTTP 200
+  [OK]    gateway-3 SIN certificado de cliente → rechazado (sin respuesta HTTP, curl exit 56)
+  [OK]    gateway-3 con un certificado válido de OTRO servicio (ballot) → rechazado (sin respuesta HTTP, curl exit 56)
+  [OK]    gateway-3 por HTTP plano → rechazado (curl exit 52)
+4. WAF -> Platform (mTLS)
+  [OK]    waf -> platform con certificado de cliente → HTTP 200
+  [OK]    waf -> platform SIN certificado de cliente → rechazado (sin respuesta HTTP, curl exit 56)
+5. Gateway -> servicios internos (mTLS desde gateway-1; identity es el alias de lb-identity)
+  [OK]    gateway-1 -> https://identity:8000/health con certificado del Gateway → HTTP 200
+  [OK]    gateway-1 -> https://identity:8000/health SIN certificado de cliente → rechazado (sin respuesta HTTP, curl exit 56)
+  [OK]    gateway-1 -> https://ballot:8080/healthz con certificado del Gateway → HTTP 200
+  [OK]    gateway-1 -> https://ballot:8080/healthz SIN certificado de cliente → rechazado (sin respuesta HTTP, curl exit 56)
+  [OK]    gateway-1 -> https://tally:8092/healthz con certificado del Gateway → HTTP 200
+  [OK]    gateway-1 -> https://tally:8092/healthz SIN certificado de cliente → rechazado (sin respuesta HTTP, curl exit 56)
+  [OK]    gateway-1 -> https://analytics:8090/healthz con certificado del Gateway → HTTP 200
+  [OK]    gateway-1 -> https://analytics:8090/healthz SIN certificado de cliente → rechazado (sin respuesta HTTP, curl exit 56)
+  [OK]    gateway-1 -> https://notification:3000/healthz con certificado del Gateway → HTTP 200
+  [OK]    gateway-1 -> https://notification:3000/healthz SIN certificado de cliente → rechazado (sin respuesta HTTP, curl exit 56)
+  [OK]    gateway-1 -> https://interop-adapter:8000/health con certificado del Gateway → HTTP 200
+  [OK]    gateway-1 -> https://interop-adapter:8000/health SIN certificado de cliente → rechazado (sin respuesta HTTP, curl exit 56)
+  [OK]    el certificado que recibe gateway-1 en identity:8000 es el de Identity (DNS:identity, DNS:identity-1, DNS:identity-2, DNS:identity-3, DNS:localhost, IP Address:127.0.0.1): lb-identity no termina TLS
+6. lb-identity -> identity-1..3 (red lbid-identity-net)
+  [OK]    identity-1 (10.89.73.2) con certificado del Gateway → HTTP 200
+  [OK]    identity-1 SIN certificado de cliente → rechazado (sin respuesta HTTP, curl exit 56)
+  [OK]    identity-2 (10.89.73.5) con certificado del Gateway → HTTP 200
+  [OK]    identity-2 SIN certificado de cliente → rechazado (sin respuesta HTTP, curl exit 56)
+  [OK]    identity-3 (10.89.73.4) con certificado del Gateway → HTTP 200
+  [OK]    identity-3 SIN certificado de cliente → rechazado (sin respuesta HTTP, curl exit 56)
+7. Canal entre réplicas del Gateway (gw-peer-net)
+  [OK]    gateway-2 -> gateway-3-peer con certificado del Gateway → 200
+  [OK]    gateway-2 -> gateway-3-peer SIN certificado de cliente → rechazado (sin respuesta HTTP, curl exit 56)
+  [OK]    aviso de invalidación de otra réplica (certificado DNS:gateway) → 204
+  [OK]    el mismo aviso con el certificado del WAF → 404 (solo lo acepta otra réplica)
+8. interop-adapter -> soap-registry e identity (mTLS)
+  [OK]    interop-adapter -> soap-registry (WSDL) con certificado del adaptador → HTTP 200
+  [OK]    interop-adapter -> soap-registry SIN certificado de cliente → rechazado (sin respuesta HTTP, curl exit 56)
+  [OK]    interop-adapter -> identity con certificado del adaptador → HTTP 200
+9. Consul: API solo por HTTPS 8501 con certificado de cliente (verify_incoming)
+  [OK]    gateway-1 (registrador) -> consul:8501 con certificado del Gateway → HTTP 200
+  [OK]    gateway-1 -> consul:8501 SIN certificado de cliente → rechazado (sin respuesta HTTP, curl exit 56)
+  [OK]    gateway-1 -> consul:8501 sin confiar en la CA → certificado no verificado (curl exit 60)
+  [OK]    gateway-1 -> consul:8500 (HTTP sin TLS, deshabilitado) → rechazado (curl exit 28)
+  [OK]    lb-gateway (consul-template) -> consul:8501 con certificado de lb-gateway → HTTP 200
+10. Redis: solo TLS en 6379 con certificado de cliente (tls-auth-clients yes)
+  [OK]    gateway-1 -> redis:6379 por TLS con certificado del Gateway → +PONG
+  [OK]    gateway-1 -> redis:6379 por TLS SIN certificado de cliente → rechazado (sin respuesta)
+  [OK]    gateway-1 -> redis:6379 en texto plano → sin respuesta de Redis
+11. Certificados de desarrollo
+  [OK]    SAN de gateway incluye el nombre lógico y las 3 réplicas:DNS:gateway, DNS:gateway-1, DNS:gateway-2, DNS:gateway-3, DNS:localhost, IP Address:127.0.0.1
+  [OK]    SAN de identity incluye el nombre lógico y las 3 réplicas:DNS:identity, DNS:identity-1, DNS:identity-2, DNS:identity-3, DNS:localhost, IP Address:127.0.0.1
+  [OK]    SAN de consul:DNS:consul, DNS:localhost, IP Address:127.0.0.1
+  [OK]    SAN de redis:DNS:redis, DNS:localhost, IP Address:127.0.0.1
+  [OK]    SAN de lb-gateway:DNS:lb-gateway, DNS:localhost, IP Address:127.0.0.1
+  [OK]    SAN de lb-identity:DNS:lb-identity, DNS:localhost, IP Address:127.0.0.1
+  [OK]    analytics: firmado por la CA local y vigente por más de 30 días
+  [OK]    ballot: firmado por la CA local y vigente por más de 30 días
+  [OK]    consul: firmado por la CA local y vigente por más de 30 días
+  [OK]    election: firmado por la CA local y vigente por más de 30 días
+  [OK]    gateway: firmado por la CA local y vigente por más de 30 días
+  [OK]    identity: firmado por la CA local y vigente por más de 30 días
+  [OK]    interop-adapter: firmado por la CA local y vigente por más de 30 días
+  [OK]    lb-gateway: firmado por la CA local y vigente por más de 30 días
+  [OK]    lb-identity: firmado por la CA local y vigente por más de 30 días
+  [OK]    notification: firmado por la CA local y vigente por más de 30 días
+  [OK]    platform: firmado por la CA local y vigente por más de 30 días
+  [OK]    postgres-replica: firmado por la CA local y vigente por más de 30 días
+  [OK]    rabbitmq: firmado por la CA local y vigente por más de 30 días
+  [OK]    redis: firmado por la CA local y vigente por más de 30 días
+  [OK]    soap-registry: firmado por la CA local y vigente por más de 30 días
+  [OK]    tally: firmado por la CA local y vigente por más de 30 días
+  [OK]    waf: firmado por la CA local y vigente por más de 30 días
+  [OK]    solo dev-certificates monta la llave privada de la CA (.dev-certs completo); los servicios montan solo su carpeta
+12. Canales no sondeados por este script
+  [NO EJECUTADO] Identity -> Ballot (gRPC con mTLS): lo cubre el flujo E2E de voto (docs/demo/e2e_vote.py), que emite la papeleta por ese canal
+  [NO EJECUTADO] AMQP hacia RabbitMQ sin TLS (amqp://, fuera del alcance de Secure Channel desde P3; aislado por redes mq-*-net). Clientes: analytics ballot election gateway-1 gateway-2 gateway-3 notification tally
+
+Resultado: 85 correctos, 0 fallidos, 2 no ejecutados.
+EXIT=0
