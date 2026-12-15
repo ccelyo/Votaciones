@@ -1,158 +1,223 @@
-"""Vista de despliegue del Prototipo 4: un nodo Docker con contenedores agrupados por zona."""
+"""Vista de despliegue de P4 con el mismo formato que la de P3 (deployment-view-p3.svg).
 
-from lib import GREEN, GREY, INK, NAVY, NEW, RED, TEAL, legend, lines, svg, t, zone
+Una fila por componente: el componente a la izquierda, «Deployed-in» hacia su entorno de
+ejecución dentro del nodo Docker, los puertos sobre la línea de entrada y las redes Docker de
+ese contenedor a la derecha. Lo nuevo de P4 va en azul; las réplicas, como contenedores
+apilados.
+"""
+from xml.sax.saxutils import escape
 
-W, H = 1800, 1450
+FONT = "'Helvetica Neue',Helvetica,Arial,sans-serif"
+INK = "#222"
+GREY = "#777"
+NEW = "#1A7FA8"
+
+# Color de cada red según la relación que habilita (primera coincidencia).
+NET_COLORS = [
+    (("edge-net", "mobile-net"), "#C62828"),
+    (("waf-", "frontend-net"), "#E65100"),
+    (("lb-gw-net", "gw-lbid-net", "lbid-identity-net", "discovery-net", "gw-peer-net"), "#0E8C8C"),
+    (("cache-net",), "#D32F2F"),
+    (("pg-repl-net", "pg-census-repl-net"), "#8D5A2B"),
+    (("-data-net",), "#1F5FBF"),
+    (("mq-",), "#7B3FBF"),
+    (("interop-net", "registry-net"), "#C2185B"),
+    (("gw-", "vote-link-net", "tally-ballot-net", "signer-net"), "#2E7D32"),
+]
+
+MQ_CLIENTS = ["mq-ballot-net", "mq-election-net", "mq-tally-net", "mq-analytics-net", "mq-notification-net",
+              "mq-gateway-net"]
+
+# (componentes, tipo, entorno de ejecución, puertos [(texto, publicado)], redes, réplicas, nuevo, etiqueta)
+ROWS = [
+    (["WAF"], "comp", ["nginx +", "ModSecurity"], [("3000:8443", True), ("8088:8444", True)],
+     ["edge-net", "waf-web-net", "waf-lb-net"], 1, False, "Container"),
+    (["Web SSR"], "comp", ["Node.js", "(Next.js)"], [("3000", False)], ["waf-web-net", "frontend-net"], 1, False,
+     "Container"),
+    (["App móvil (web)"], "comp", ["nginx", "(Flutter web)"], [("8092:80", True)], ["mobile-net"], 1, False,
+     "Container"),
+    (["Load Balancer", "Gateway"], "comp", ["nginx L4 +", "consul-template"], [("8088", False)],
+     ["waf-lb-net", "frontend-net", "lb-gw-net", "discovery-net"], 1, True, "Container"),
+    (["API Gateway"], "comp", ["Node.js", "(TypeScript)"], [("8088", False)],
+     ["lb-gw-net", "gw-lbid-net", "gw-ballot-net", "gw-tally-net", "gw-analytics-net", "gw-notification-net",
+      "gw-interop-net", "gw-peer-net", "cache-net", "mq-gateway-net", "discovery-net"], 3, True, "Container ×3"),
+    (["Service Registry", "(Consul)"], "comp", ["Consul", "server"], [("8501", False)], ["discovery-net"], 1, True,
+     "Container"),
+    (["Caché", "(Redis)"], "db", ["Redis 7", "(TLS)"], [("6379", False)], ["cache-net"], 1, True, "Container"),
+    (["Load Balancer", "Identity"], "comp", ["nginx L4 +", "consul-template"], [("8000", False)],
+     ["gw-lbid-net", "lbid-identity-net", "discovery-net"], 1, True, "Container"),
+    ([["Auth"], ["Identity"]], "pair", ["Python", "(FastAPI)"], [("8000", False)],
+     ["lbid-identity-net", "interop-net", "signer-net", "vote-link-net", "identity-data-net", "discovery-net"], 3,
+     True, "Container ×3"),
+    (["Interop Adapter"], "comp", ["Python", "(FastAPI)"], [("8000", False)],
+     ["gw-interop-net", "interop-net", "registry-net"], 1, True, "Container"),
+    (["Election"], "comp", ["Python", "(FastAPI)"], [("8000", False)], ["election-data-net", "mq-election-net"], 1,
+     False, "Container"),
+    (["Blind Signature"], "comp", ["Python", "(FastAPI)"], [("8100", False)], ["signer-net"], 1, False, "Container"),
+    (["Ballot"], "comp", ["Go"], [("8080", False), ("9091", False)],
+     ["gw-ballot-net", "vote-link-net", "tally-ballot-net", "ballot-data-net", "mq-ballot-net"], 1, False,
+     "Container"),
+    (["Tally"], "comp", ["Go"], [("8092", False)], ["gw-tally-net", "tally-ballot-net", "mq-tally-net"], 1, False,
+     "Container"),
+    (["Analytics"], "comp", ["Rust"], [("8090", False)], ["gw-analytics-net", "results-data-net", "mq-analytics-net"],
+     1, False, "Container"),
+    (["Notifications"], "comp", ["Node.js", "(TypeScript)"], [("3000", False)],
+     ["gw-notification-net", "notif-data-net", "mq-notification-net"], 1, False, "Container"),
+    (["Broker", "(RabbitMQ)"], "comp", ["RabbitMQ 4", "(clúster)"], [("5672", False), ("4369 / 25672", False)],
+     MQ_CLIENTS + ["mq-cluster-net"], 3, True, "Container ×3"),
+    (["Bootstrap de", "topología"], "comp", ["RabbitMQ", "(one-shot)"], [], ["mq-cluster-net"], 1, True,
+     "Container"),
+    (["Auth DB", "(PostgreSQL)"], "db", ["PostgreSQL 16", "primario"], [("5432", False)],
+     ["identity-data-net", "pg-repl-net"], 1, False, "Container"),
+    (["Auth DB réplica", "(PostgreSQL)"], "db", ["PostgreSQL 16", "hot standby"], [("5432", False)],
+     ["identity-data-net", "pg-repl-net"], 1, True, "Container"),
+    (["Census DB", "(PostgreSQL)"], "db", ["PostgreSQL 16", "primario"], [("5432", False)],
+     ["identity-data-net", "pg-census-repl-net"], 1, False, "Container"),
+    (["Census DB réplica", "(PostgreSQL)"], "db", ["PostgreSQL 16", "hot standby"], [("5432", False)],
+     ["identity-data-net", "pg-census-repl-net"], 1, True, "Container"),
+    (["Elections DB", "(PostgreSQL)"], "db", ["PostgreSQL", "Server"], [("5432", False)], ["election-data-net"], 1,
+     False, "Container"),
+    (["Votes DB", "(MongoDB)"], "db", ["MongoDB", "Server (rs0)"], [("27017", False)], ["ballot-data-net"], 1, False,
+     "Container"),
+    (["Results DB", "(MongoDB)"], "db", ["MongoDB", "Server"], [("27017", False)], ["results-data-net"], 1, False,
+     "Container"),
+    (["Notif. DB", "(MongoDB)"], "db", ["MongoDB", "Server"], [("27017", False)], ["notif-data-net"], 1, False,
+     "Container"),
+    (["Registro externo", "(SOAP)"], "ext", ["Python", "(mock SOAP)"], [("8443", False)], ["registry-net"], 1, True,
+     "Container"),
+    (["ACL de red", "(netfw)"], "comp", ["iptables", "(×22 sidecars)"], [],
+     ["comparte la red del servicio", "que protege (network_mode)"], 1, False, "Container"),
+    (["Registro en", "Consul (registrar)"], "comp", ["sidecar", "(×6 réplicas)"], [],
+     ["comparte la red de su réplica", "(network_mode) · llama a :8501"], 1, True, "Container"),
+    (["Certificados TLS", "(dev-certs)"], "comp", ["Go", "(one-shot)"], [],
+     ["sin red (solo escribe .dev-certs)"], 1, False, "Container"),
+    (["CLI Admin"], "comp", ["JVM", "(Java)"], [], ["en el host → :8088 (WAF)"], 1, False, "Proceso local"),
+]
 
 
-def node3d(x, y, w, h, label) -> str:
-    d = 16
-    return (f'<path d="M{x},{y + d} L{x + d},{y} L{x + w + d},{y} L{x + w + d},{y + h - d} L{x + w},{y + h} Z" '
-            f'fill="#f7f7f7" stroke="{GREY}" stroke-width="2"/>'
-            f'<path d="M{x},{y + d} L{x + w},{y + d} L{x + w + d},{y} M{x + w},{y + d} L{x + w},{y + h}" '
-            f'fill="none" stroke="{GREY}" stroke-width="2"/>'
-            f'<rect x="{x}" y="{y + d}" width="{w}" height="{h - d}" fill="#fcfcfc" stroke="{GREY}" stroke-width="2"/>'
-            + t(x + 14, y + d + 22, label, size=14, anchor="start", weight="600"))
+def t(x, y, s, size=17, fill=INK, anchor="middle", italic=False, weight=400):
+    style = ' font-style="italic"' if italic else ""
+    return (f'<text x="{x}" y="{y:.1f}" text-anchor="{anchor}" dominant-baseline="middle" font-size="{size}" '
+            f'fill="{fill}" font-weight="{weight}"{style}>{escape(s)}</text>')
 
 
-def cont(x, y, name, image, port, nets, w=210, h=116, new=False, published="", replicas=1, dashed=False) -> str:
-    color = NEW if new else GREY
-    dash = ' stroke-dasharray="7 4"' if dashed else ""
-    out = ""
-    for k in range(replicas - 1, 0, -1):
-        out += (f'<rect x="{x + 6 * k}" y="{y - 6 * k}" width="{w}" height="{h}" rx="4" fill="#fff" '
-                f'stroke="{color}" stroke-width="1.6"{dash}/>')
-    out += f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="4" fill="#fff" stroke="{color}" stroke-width="2.4"{dash}/>'
-    out += t(x + 10, y + 13, "«container»", size=9.5, fill="#777", anchor="start")
-    out += t(x + 10, y + 30, name, size=13.5, anchor="start", weight="600")
-    out += t(x + 10, y + 46, image, size=10.5, fill="#555", anchor="start")
-    if published:
-        out += (f'<rect x="{x + w - 92}" y="{y + 4}" width="86" height="17" rx="3" fill="{NAVY}"/>'
-                + t(x + w - 49, y + 16.5, published, size=10, fill="#fff", weight="600"))
-    out += t(x + 10, y + 62, port, size=10.5, fill=INK, anchor="start")
-    out += lines(x + 10, y + 78, nets, size=9.5, fill=TEAL, step=12)
-    return out
+def net_color(name):
+    for keys, color in NET_COLORS:
+        if any(k in name for k in keys):
+            return color
+    return GREY
 
 
-def build() -> str:
-    b = node3d(30, 64, 1720, 1222, "«device» localhost · PC  —  «execution environment» Docker Engine + Docker Compose (un solo host)")
-    cw, gap = 210, 16
+def component(y, lines, stroke, dashed=False):
+    dash = ' stroke-dasharray="7 5"' if dashed else ""
+    b = (f'<rect x="52" y="{y - 38}" width="178" height="76" fill="#fff" stroke="{stroke}" stroke-width="2"{dash}/>'
+         f'<rect x="40" y="{y - 24}" width="24" height="18" fill="#fff" stroke="{stroke}" stroke-width="2"/>'
+         f'<rect x="40" y="{y + 4}" width="24" height="18" fill="#fff" stroke="{stroke}" stroke-width="2"/>')
+    for k, line in enumerate(lines):
+        b += t(147, y + (k - (len(lines) - 1) / 2) * 20.4, line, size=16 if len(lines) > 1 else 17)
+    return b
 
-    def row(y, items, x0=60):
-        out = ""
-        for k, it in enumerate(items):
-            out += cont(x0 + k * (cw + gap), y, **it)
-        return out
 
-    # Zona de borde
-    b += zone(46, 120, 1688, 162, "Zona de borde · únicas publicaciones en el host (y arranque de certificados)", "#c62828")
-    b += row(152, [
-        dict(name="waf", image="owasp/modsecurity-crs 4.25 (nginx)", port="8443 web · 8444 API (TLS)", published="3000 · 8088",
-             nets=["edge-net (no interna)", "waf-web-net · waf-lb-net"]),
-        dict(name="mobile", image="mobile/ (Flutter web, nginx)", port="80 (estático)", published="8092",
-             nets=["mobile-net (no interna)"]),
-        dict(name="platform", image="platform/ (Next.js SSR/BFF)", port="3000 HTTPS · mTLS",
-             nets=["waf-web-net", "frontend-net → lb-gateway"]),
-        dict(name="dev-certificates", image="security/dev-certs (one-shot)", port="sin red",
-             nets=["escribe .dev-certs/ (CA local +", "certificado por servicio y réplica)"]),
-    ])
+def database(y, lines, stroke):
+    top, bot = y - 36, y + 36
+    b = (f'<path d="M60,{top} L60,{bot} A75,14 0 0 0 210,{bot} L210,{top}" fill="#fff" stroke="{stroke}" '
+         f'stroke-width="2"/><ellipse cx="135" cy="{top}" rx="75" ry="14" fill="#fff" stroke="{stroke}" '
+         f'stroke-width="2"/>')
+    for k, line in enumerate(lines):
+        b += t(135, y + 6 + (k - (len(lines) - 1) / 2) * 20.4, line, size=16)
+    return b
 
-    # Zona de acceso
-    b += zone(46, 298, 1688, 172, "Zona de acceso · balanceo, descubrimiento y caché", NEW)
-    b += row(334, [
-        dict(name="lb-gateway", image="espivota/lb (nginx L4 + consul-template)", port="8088 TCP (no abre TLS)", new=True,
-             nets=["waf-lb-net · frontend-net", "lb-gw-net · discovery-net"]),
-        dict(name="gateway-1..3", image="gateway/ (Node.js) ×3", port="8088 HTTPS · mTLS", new=True, replicas=3,
-             nets=["lb-gw-net · gw-lbid-net · gw-peer-net", "gw-{ballot,tally,analytics,notif,interop}-net",
-                   "cache-net · mq-gateway-net · discovery"]),
-        dict(name="lb-identity", image="espivota/lb (nginx L4 + consul-template)", port="8000 TCP (no abre TLS)", new=True,
-             nets=["gw-lbid-net · lbid-identity-net", "discovery-net"]),
-        dict(name="consul", image="hashicorp/consul:1.20.1", port="8501 HTTPS · mTLS (HTTP/DNS off)", new=True,
-             nets=["discovery-net (IP fija .2)", "volumen consul-data"]),
-        dict(name="redis", image="redis:7.4-alpine", port="6379 TLS · mTLS", new=True,
-             nets=["cache-net", "volumen redis-data"]),
-    ])
 
-    # Zona de dominio
-    b += zone(46, 486, 1688, 316, "Zona de servicios de dominio", GREY)
-    b += row(522, [
-        dict(name="identity-1..3", image="identity/ (FastAPI) ×3 · Auth+Identity", port="8000 HTTPS · mTLS", replicas=3, new=True,
-             nets=["lbid-identity-net · interop-net", "identity-data-net · signer-net", "vote-link-net · discovery-net"]),
-        dict(name="blind-signature", image="blind-signature/ (Python)", port="8100 HTTP + X-Internal-Token",
-             nets=["signer-net", "volumen blind-signature-keys"]),
-        dict(name="interop-adapter", image="interop-adapter/ (FastAPI)", port="8000 HTTPS · mTLS", new=True,
-             nets=["gw-interop-net (entrada)", "interop-net → identity", "registry-net → registro"]),
-        dict(name="election", image="election/ (Python)", port="8000 HTTPS",
-             nets=["election-data-net", "mq-election-net"]),
-        dict(name="ballot", image="ballot/ (Go)", port="8080 HTTPS · 9091 gRPC",
-             nets=["gw-ballot-net · vote-link-net", "tally-ballot-net · ballot-data-net", "mq-ballot-net"]),
-        dict(name="tally", image="tally/ (Go)", port="8092 HTTPS · mTLS",
-             nets=["gw-tally-net · tally-ballot-net", "mq-tally-net"]),
-        dict(name="analytics", image="analytics/ (Rust)", port="8090 HTTPS · mTLS",
-             nets=["gw-analytics-net", "results-data-net · mq-analytics-net"]),
-    ])
-    b += row(668, [
-        dict(name="notification", image="notification/ (TypeScript)", port="3000 HTTPS · mTLS",
-             nets=["gw-notification-net", "notif-data-net · mq-notification-net"]),
-    ])
-    b += lines(300, 700, ["Identity (×3) firma con las mismas llaves (volumen identity-keys) y no guarda estado en memoria:",
-                          "cualquier réplica atiende cualquier petición. Las réplicas del Gateway comparten Redis (caché y",
-                          "límite de tasa) y se avisan los logout por gw-peer-net."], size=11, fill="#555", step=15)
+def deployed_in(y_from, y_to):
+    return (f'<path d="M230,{y_from} L370,{y_from} L600,{y_to}" fill="none" stroke="{INK}" stroke-width="1.6" '
+            f'stroke-dasharray="5 4"/>' + t(400, y_from - 14, "Deployed-in", size=15, anchor="start"))
 
-    # Zona de datos
-    b += zone(46, 818, 1688, 172, "Zona de datos · cada base solo comparte red con su dueño", GREY)
-    data = [
-        dict(name="postgres", image="espivota/postgres-ha · Auth", port="5432 · primario", new=True,
-             nets=["identity-data-net", "pg-repl-net (WAL)"]),
-        dict(name="postgres-replica", image="espivota/postgres-ha · Auth", port="5432 · hot standby", new=True,
-             nets=["identity-data-net", "pg-repl-net (WAL)"]),
-        dict(name="postgres-census", image="espivota/postgres-ha · Census", port="5432 · primario", new=True,
-             nets=["identity-data-net", "pg-census-repl-net"]),
-        dict(name="postgres-census-replica", image="espivota/postgres-ha · Census", port="5432 · hot standby", new=True,
-             nets=["identity-data-net", "pg-census-repl-net"]),
-        dict(name="postgres-elections", image="postgres:16-alpine", port="5432", nets=["election-data-net"]),
-        dict(name="mongo", image="mongo:8.0 · Votes (rs0)", port="27017", nets=["ballot-data-net"]),
-        dict(name="mongo-results", image="mongo:8.0 · Results", port="27017", nets=["results-data-net"]),
-        dict(name="notifications-mongo", image="mongo:8.0 · Notif. record", port="27017", nets=["notif-data-net"]),
+
+def build():
+    W = 1320
+    row_h = []
+    for row in ROWS:
+        base = 200 if row[1] == "pair" else 150
+        row_h.append(max(base, 40 + 17 * len(row[4])))
+    top = 170
+    node_h = sum(row_h) + 40
+    H = top + node_h + 300
+    b = [f'<rect width="{W}" height="{H}" fill="#fff"/>',
+         f'<rect x="280" y="90" width="{W - 300}" height="{node_h + 110}" fill="none" stroke="{INK}" '
+         f'stroke-width="2" stroke-dasharray="10 8"/>',
+         t(W - 40, 55, "localhost", size=28, anchor="end"),
+         t(410, 120, "node 1 - PC  ·  Docker Engine + Docker Compose", size=24, anchor="start"),
+         f'<rect x="390" y="150" width="560" height="{node_h}" fill="none" stroke="{INK}" stroke-width="2"/>',
+         t(980, 120, "Redes Docker", size=16, anchor="start", fill=GREY)]
+
+    y0 = top
+    for (left, kind, env, ports, nets, reps, new, label), h in zip(ROWS, row_h):
+        cy = y0 + h / 2
+        stroke = NEW if new else INK
+        if label != "Proceso local":
+            for r in range(reps - 1, 0, -1):
+                b.append(f'<rect x="{600 + 8 * r}" y="{cy - 65 - 8 * r}" width="200" height="130" fill="#fff" '
+                         f'stroke="{stroke}" stroke-width="2"/>')
+            b.append(f'<rect x="600" y="{cy - 65}" width="200" height="130" fill="#fff" stroke="{stroke}" '
+                     f'stroke-width="3"/>')
+        dash = ' stroke-dasharray="6 4"' if label == "Proceso local" else ""
+        b.append(f'<rect x="626" y="{cy - 39}" width="148" height="78" fill="#fff" stroke="{INK}" '
+                 f'stroke-width="2"{dash}/>')
+        for k, line in enumerate(env):
+            b.append(t(700, cy + (k - (len(env) - 1) / 2) * 19.2, line, size=16))
+        b.append(t(828 + 8 * (reps - 1), cy, label, size=17, anchor="start", fill=stroke))
+        for k, (txt, published) in enumerate(ports):
+            py = cy + 1 + 34 * k if len(ports) > 1 else cy + 17
+            color = INK if published else GREY
+            style = "" if published else ' stroke-dasharray="4 3"'
+            b.append(f'<line x1="500" y1="{py}" x2="624" y2="{py}" stroke="{color}" stroke-width="2"{style}/>')
+            b.append(t(502, py - 11, txt, size=15, fill=color, anchor="start", italic=not published))
+        if kind == "pair":
+            for k, names in enumerate(left):
+                yy = cy - 50 + 100 * k
+                b.append(component(yy, names, stroke))
+                b.append(deployed_in(yy, cy - 17 + 34 * k))
+        else:
+            if kind == "db":
+                b.append(database(cy, left, stroke))
+            else:
+                b.append(component(cy, left, stroke, dashed=kind == "ext"))
+            b.append(deployed_in(cy, cy))
+        for k, name in enumerate(nets):
+            ny = cy + (k - (len(nets) - 1) / 2) * 17
+            is_net = name.endswith("-net")
+            b.append(t(980, ny, name, size=14, anchor="start", fill=net_color(name) if is_net else GREY,
+                       weight=600 if is_net else 400))
+        y0 += h
+
+    ly = top + node_h + 10 + 40
+    b.append(f'<line x1="300" y1="{ly}" x2="350" y2="{ly}" stroke="{INK}" stroke-width="2"/>')
+    b.append(t(358, ly, "Puerto publicado en el host (host:contenedor)", size=15, anchor="start"))
+    b.append(f'<line x1="300" y1="{ly + 30}" x2="350" y2="{ly + 30}" stroke="{GREY}" stroke-width="2" '
+             f'stroke-dasharray="4 3"/>')
+    b.append(t(358, ly + 30, "Puerto solo en una red interna de Compose", size=15, anchor="start", fill=GREY,
+               italic=True))
+    b.append(f'<rect x="760" y="{ly - 10}" width="34" height="20" fill="#fff" stroke="{NEW}" stroke-width="2.5"/>')
+    b.append(t(804, ly, "Nuevo o cambiado en P4", size=15, anchor="start", fill=NEW))
+    b.append(f'<rect x="768" y="{ly + 16}" width="26" height="16" fill="#fff" stroke="{INK}" stroke-width="1.5"/>'
+             f'<rect x="760" y="{ly + 22}" width="26" height="16" fill="#fff" stroke="{INK}" stroke-width="1.5"/>')
+    b.append(t(804, ly + 30, "Contenedores apilados: réplicas (×3)", size=15, anchor="start"))
+    legend_nets = [("borde (con puerto en el host)", "#C62828"), ("borde → acceso", "#E65100"),
+                   ("balanceo y descubrimiento", "#0E8C8C"), ("Gateway e Identity → servicios", "#2E7D32"),
+                   ("datos", "#1F5FBF"), ("replicación PostgreSQL", "#8D5A2B"), ("mensajería", "#7B3FBF"),
+                   ("caché", "#D32F2F"), ("interoperabilidad", "#C2185B")]
+    for k, (name, color) in enumerate(legend_nets):
+        x = 300 + (k % 4) * 245
+        yy = ly + 66 + (k // 4) * 24
+        b.append(f'<rect x="{x}" y="{yy - 6}" width="12" height="12" fill="{color}"/>')
+        b.append(t(x + 18, yy, name, size=14, anchor="start", fill=color))
+    notes = [
+        "Solo el WAF y la app móvil publican puertos. Cada relación usa su propia red Docker (35 redes, 33 internas)",
+        "y un sidecar netfw aplica la ACL de entrada de cada servicio. Gateway, Identity y RabbitMQ corren en 3 réplicas,",
+        "y Auth DB y Census tienen una réplica en streaming. Los volúmenes persisten bases, colas, Consul, Redis y llaves;",
+        "dev-certs genera el certificado de autorización público local y los certificados TLS/mTLS de cada contenedor.",
     ]
-    for k, it in enumerate(data):
-        b += cont(56 + k * 209, 854, w=201, **it)
-
-    # Zona de mensajería
-    b += zone(46, 1006, 1100, 166, "Zona de mensajería · clúster RabbitMQ", NEW)
-    for k in range(3):
-        b += cont(60 + k * (cw + gap), 1040, f"rabbitmq-{k + 1}", "rabbitmq:4-management-alpine", "5672 AMQP · 4369/25672 Erlang",
-                  nets=["mq-cluster-net + 6 redes mq-*-net", f"volumen rabbitmq-{k + 1}-data"], new=True)
-    b += cont(738, 1040, "rabbitmq-bootstrap", "rabbitmq:4 (one-shot)", "importa definitions.json",
-              nets=["mq-cluster-net", "espera await_online_nodes 3"], new=True)
-    b += lines(964, 1062, ["Colas quórum: una réplica", "por nodo; confirma con", "mayoría 2/3. Cookie Erlang", "común; UI 15672 solo en",
-                           "127.0.0.1 (override)."], size=11, fill="#555", step=15)
-
-    # Sidecars
-    b += zone(1166, 1006, 568, 270, "Sidecars (comparten el espacio de red del servicio)", GREY)
-    b += cont(1182, 1040, "<servicio>-fw ×22", "security/netfw (iptables)", "network_mode: service:<x>",
-              ["ACL de entrada, DROP por defecto,", "NFLOG de los intentos denegados"], w=260)
-    b += cont(1460, 1040, "<réplica>-reg ×6", "consul/registrar", "network_mode: service:<réplica>", new=True,
-              nets=["registra la IP de la réplica en", "Consul y la da de baja al parar"], w=260)
-    b += lines(1182, 1180, ["Solo los sidecars -fw tienen NET_ADMIN: un servicio comprometido",
-                            "no puede cambiar su ACL. Si el servicio se reinicia, el sidecar",
-                            "reaplica la ACL en 1–3 s.", "Los -reg no deciden la salud: la decide Consul."],
-                  size=11, fill="#555", step=15)
-
-    # Sistema externo y proceso local
-    b += zone(46, 1186, 1100, 92, "", "#999")
-    b += cont(60, 1182, "soap-registry", "interop-adapter/registry_mock", "8443 HTTPS · SOAP/WSDL", dashed=True,
-              nets=["registry-net (solo el Adapter)"], h=90)
-    b += lines(290, 1208, ["Sistema externo simulado: en la vista lógica es un registro de terceros; aquí corre",
-                           "en el mismo host solo para la demo y no comparte red con ningún otro servicio."],
-               size=11, fill="#555", step=15)
-    b += cont(916, 1182, "CLI admin", "JVM (Java) · proceso local", "red del host → WAF :8088", dashed=False,
-              nets=["no es un contenedor"], h=90, w=220)
-
-    b += legend(30, 1306, 1736, [
-        ("new", "Contenedor nuevo o cambiado en P4"), ("comp", "Contenedor de P3"), ("replicas", "Réplicas (×3)"),
-        ("external", "Sistema externo simulado"),
-        ("zone", "Zona lógica (agrupación)"), (NAVY, "Puerto publicado en el host"), (TEAL, "Redes Docker del contenedor"),
-    ], cols=4, footer="35 redes (33 internal: true) con subred fija 10.89.N.0/24; solo el WAF y mobile publican puertos. "
-                     "Las 22 ACL y 6 registradores no se dibujan uno a uno.")
-    return svg(W, H, "espivota · Vista de despliegue (Prototipo 4)", b)
+    for k, line in enumerate(notes):
+        b.append(t(300, ly + 150 + 22 * k, line, size=14, anchor="start", fill=GREY))
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" width="{W}" height="{H}" '
+            f'font-family="{FONT}">' + "".join(b) + "</svg>")

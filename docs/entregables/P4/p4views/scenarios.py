@@ -1,14 +1,20 @@
 """Figuras de los escenarios nuevos del Prototipo 4 (desempeño, confiabilidad e interoperabilidad)."""
 
 from lib import (BLUE, BROWN, GREEN, GREY, MAGENTA, NAVY, NEW, ORANGE, RED, TEAL, comp, conn, db, deny, legend, lines,
-                 note, sub, svg, t, zone)
+                 sub, svg, t, zone)
 
 W = 1500
 
 
 def arrow(points, kind="https", label="", lx=None, ly=None, anchor="start", dashed=False, width=2.4, size=10.5, color=None):
-    return conn(points, kind, label, lx=lx, ly=ly, ports=False, arrow=True, label_anchor=anchor, dashed=dashed,
+    return conn(points, kind, label, lx=lx, ly=ly, ports=True, arrow=False, label_anchor=anchor, dashed=dashed,
                 width=width, label_size=size, label_color=color)
+
+
+def note(x, y, w, h, title, rows, size=11.5, step=16):
+    """Texto aclaratorio sin recuadro, como en las figuras de P3."""
+    return (t(x, y + 16, title, size=12, fill="#444", anchor="start", weight="600")
+            + lines(x, y + 36, rows, size=size, fill="#555", step=step))
 
 
 def step(x, y, n, color=NAVY):
@@ -46,13 +52,7 @@ def load_balancer() -> str:
         b += comp(x, 716, 220, 64, f"identity-{k + 1}", "FastAPI · pool 5+10", title_size=14)
         b += arrow([(750, 654), (750, 690), (x + 110, 690), (x + 110, 716)], "https")
     b += t(750, 812, "PostgreSQL (Auth DB) · pool de conexiones por réplica: el cuello de botella medido", size=11.5, fill=BLUE)
-    b += note(1240, 300, 240, 250, "Resultados (k6, GET /api/auth/me)", [
-        "Pico de throughput útil:", "×1 → 322 req/s", "×2 → 449 req/s (1,4×)", "×3 → 533 req/s (1,7×)", "",
-        "Colapso total (0 req/s útiles):", "×1 → 100 VUs", "×2 → 200 VUs", "×3 → 400 VUs"], size=11.5)
-    b += note(20, 300, 260, 250, "Tácticas", [
-        "Mantener varias copias", "de cómputo (×3)", "Introducir concurrencia", "(least_conn)", "Detectar fallas de forma",
-        "pasiva y reintentar la", "conexión (no un POST)", "Réplicas sin estado"], size=11.5)
-    b += legend(20, 830, 1460, [("https", "HTTPS · mTLS"), ("new", "Componente nuevo en P4"), ("deny", "Réplica caída")], cols=3)
+    b += legend(20, 830, 1460, [("port", "Puerto"), ("https", "HTTPS · mTLS"), ("new", "Componente nuevo en P4"), ("deny", "Réplica caída")], cols=6)
     return svg(W, H + 40, "espivota · Escenario D1: Load Balancer (Prototipo 4)", b)
 
 
@@ -84,16 +84,14 @@ def cache_aside() -> str:
     b += conn([(760, 756), (760, 790)], "amqp", "", ports=False)
     b += arrow([(1170, 700), (1170, 550)], "amqp", "consumidor del Gateway: INCR versión", lx=1180, ly=630)
     b += t(1180, 646, "(invalida sin borrar claves)", size=10, fill=ORANGE, anchor="start")
-    b += note(1200, 290, 280, 110, "Resultado a 50 VUs", ["Sin caché: 299 req/s · p95 247 ms", "Con caché: 896 req/s · p95 90 ms",
-                                                         "3,0× throughput · −64 % p95"], size=11)
-    b += legend(20, 820, 1460, [("https", "HTTPS · mTLS"), ("cache", "Redis (TLS)"), ("amqp", "AMQP (eventos)"),
-                                ("new", "Nuevo en P4")], cols=4)
+    b += legend(20, 820, 1460, [("port", "Puerto"), ("https", "HTTPS · mTLS"), ("cache", "Redis (TLS)"), ("amqp", "AMQP (eventos)"),
+                                ("new", "Nuevo en P4")], cols=6)
     return svg(W, H + 40, "espivota · Escenario D2: Cache-Aside en el API Gateway (Prototipo 4)", b)
 
 
 # --------------------------------------------------------------------------------------------- C1
 def replication() -> str:
-    H = 860
+    H = 780
     b = comp(500, 80, 500, 70, "Identity ×3 (identity-1..3)", "SQLAlchemy · pool_pre_ping · psycopg 3 (libpq)", replicas=3,
              title_size=14.5)
     b += lines(750, 186, ["DATABASE_URL con dos hosts: host=postgres&host=postgres-replica&target_session_attrs=read-write"],
@@ -121,11 +119,8 @@ def replication() -> str:
     b += db(1080, 620, 220, 70, "pg-ha-state", "quién es primario (volumen)", new=True)
     b += arrow([(980, 652), (1080, 652)], "plain", "")
     b += arrow([(700, 620), (700, 584)], "plain", "fencing + promoción", lx=708, ly=604)
-    b += note(60, 620, 420, 150, "Medido (demo_failover.py, 19 OK / 0 FALLA)", [
-        "RTO GET /api/auth/me: 3,6 s (200×2 → 502×5 → 200×6)", "RTO login: 5,0 s · failover de los dos clústeres: ≈ 2,7 s",
-        "RPO = 0: la fila testigo sigue en el nodo promovido", "0 sesiones perdidas · 0 cambios en Identity"], size=11)
-    b += legend(20, 800, 1460, [("db", "Driver de BD (multi-host)"), ("repl", "Replicación (WAL)"), ("new", "Nuevo en P4"),
-                                ("deny", "Primario caído")], cols=4)
+    b += legend(20, 720, 1460, [("port", "Puerto"), ("db", "Driver de BD (multi-host)"), ("repl", "Replicación (WAL)"), ("new", "Nuevo en P4"),
+                                ("deny", "Primario caído")], cols=6)
     return svg(W, H + 20, "espivota · Escenario C1: Replication (Warm Spare) de PostgreSQL (Prototipo 4)", b)
 
 
@@ -152,22 +147,18 @@ def service_discovery() -> str:
     b += f'<rect x="470" y="470" width="250" height="70" fill="none" stroke="{RED}" stroke-width="2.5" stroke-dasharray="7 4"/>'
     b += deny(595, 455)
     b += t(475, 534, "stop (caída) o pause (colgada) → critical", size=10.5, fill=RED, anchor="start")
-    b += note(1200, 470, 280, 210, "Medido (2026-12-14)", [
-        "Caída: critical en 3,6 s, fuera del", "upstream en 3,7 s; 0 errores en", "2 222 peticiones (9 reintentadas)",
-        "Colgada: critical en 6,3 s; 4 × 504", "en 1 802 (0,22 %), ya en curso", "Reincorporación: 1,9–2,8 s",
-        "Reparto al volver: 161/166/168"], size=11)
     b += note(20, 640, 1160, 110, "Por qué hace falta Consul y no basta el balanceador", [
         "Con la réplica colgada el kernel sigue aceptando el TCP: nginx no puede ver la falla (detección pasiva). El health check de Consul",
         "usa timeout, así que detecta procesos caídos y colgados, retira la instancia del upstream y la reincorpora sola cuando vuelve.",
         "Lo mismo aplica a lb-identity delante de identity-1..3."], size=11.5)
-    b += legend(20, 780, 1460, [("https", "HTTPS · mTLS"), ("discovery", "Registro, health check y watch"), ("new", "Nuevo en P4"),
-                                ("deny", "Réplica en critical")], cols=4)
+    b += legend(20, 780, 1460, [("port", "Puerto"), ("https", "HTTPS · mTLS"), ("discovery", "Registro, health check y watch"), ("new", "Nuevo en P4"),
+                                ("deny", "Réplica en critical")], cols=6)
     return svg(W, H + 20, "espivota · Escenario C2: Service Discovery con Consul (Prototipo 4)", b)
 
 
 # --------------------------------------------------------------------------------------------- C3
 def cluster() -> str:
-    H = 860
+    H = 660
     pubs = (("Ballot", "votes.cast"), ("Election", "election.*"), ("Tally", "tally.completed"))
     subs = (("Analytics", ""), ("Notifications", ""), ("Gateway ×3", "invalidación de caché"))
     for k, (n, e) in enumerate(pubs):
@@ -195,24 +186,14 @@ def cluster() -> str:
     b += t(72, 238, "publicadores: lista de URLs AMQP, confirms y event_id estable; si el nodo cae, siguiente URL (backoff 0,5–5 s)",
            size=10.5, fill=ORANGE, anchor="start")
     b += t(1428, 238, "consumidores: rotan de nodo y vuelven a declarar la topología", size=10.5, fill=ORANGE, anchor="end")
-    b += note(60, 560, 700, 160, "Tácticas", [
-        "Redundancia activa: tres nodos atienden y cada cola tiene una réplica por nodo",
-        "Detección: healthcheck por nodo; el cierre de la conexión AMQP avisa al cliente",
-        "Conmutación por error en el cliente: lista de URLs, mismo sobre y espera del confirm",
-        "Idempotencia: Analytics deduplica por event_id · Recuperación: el nodo vuelve y sincroniza"], size=11.5)
-    b += note(780, 560, 660, 160, "Medida esperada y verificación", [
-        "0 votes.cast perdidos con un nodo caído (aceptadas − contadas = 0)",
-        "Con dos nodos caídos no hay mayoría: el publicador no recibe confirm y",
-        "lo registra (0 confirmaciones falsas)",
-        "Corridas baseline · one-down · two-down (run-all.sh)"], size=11.5)
-    b += legend(20, 760, 1460, [("amqp", "AMQP (publicar / consumir)"), ("erlang", "Distribución Erlang / Raft"),
-                                ("new", "Nuevo en P4"), ("deny", "Nodo caído")], cols=4)
+    b += legend(20, 560, 1460, [("port", "Puerto"), ("amqp", "AMQP (publicar / consumir)"), ("erlang", "Distribución Erlang / Raft"),
+                                ("new", "Nuevo en P4"), ("deny", "Nodo caído")], cols=6)
     return svg(W, H, "espivota · Escenario C3: Cluster de RabbitMQ con colas quórum (Prototipo 4)", b)
 
 
 # --------------------------------------------------------------------------------------------- Interop
 def interop() -> str:
-    H = 880
+    H = 820
     b = comp(60, 80, 230, 60, "Administrador", "cliente de la API (JWT admin)", title_size=14)
     b += comp(360, 80, 380, 60, "WAF → lb-gateway → API Gateway", "ruta admin · JWT · sesión · rol · catálogo", title_size=13.5)
     b += arrow([(290, 110), (360, 110)], "https", "", lx=300, ly=100)
@@ -245,12 +226,6 @@ def interop() -> str:
         "XML mal formado, Fault de servidor o fuera de contrato → 502 registry_error",
         "Registro caído o timeout (5 s) → 503 registry_unavailable",
         "Identity 401/403/404 → se propaga (sin privilegios propios)"], size=11.5)
-    b += note(740, 600, 700, 180, "Medido (verify_interop.py · 17/17)", [
-        "5 ciudadanos procesados en 55–390 ms; 4 inscritos, 1 no habilitado, 1 rechazado",
-        "Repetir la importación: 0 duplicados (idempotente)",
-        "El ciudadano importado vota de punta a punta (token ciego + papeleta)",
-        "Un votante no puede importar (403); código malicioso → 403 del WAF",
-        "0 líneas cambiadas en Identity y en el registro"], size=11.5)
-    b += legend(20, 800, 1460, [("https", "HTTPS · REST/JSON · mTLS"), ("soap", "SOAP/XML · mTLS"), ("db", "Driver de BD"),
-                                ("external", "Sistema externo"), ("new", "Nuevo en P4")], cols=5)
+    b += legend(20, 730, 1460, [("port", "Puerto"), ("https", "HTTPS · REST/JSON · mTLS"), ("soap", "SOAP/XML · mTLS"), ("db", "Driver de BD"),
+                                ("external", "Sistema externo"), ("new", "Nuevo en P4")], cols=6)
     return svg(W, H, "espivota · Escenario de interoperabilidad: importación del padrón desde un registro SOAP (Prototipo 4)", b)
