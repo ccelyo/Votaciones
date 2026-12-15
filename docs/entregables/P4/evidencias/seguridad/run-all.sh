@@ -54,8 +54,17 @@ esac
   echo "Circuit Breaker por réplica:"
   for r in gateway-1 gateway-2 gateway-3; do
     printf '  %s: ' "$r"
-    docker exec "votaciones-$r-1" sh -c 'echo "CB=$GATEWAY_CIRCUIT_BREAKER umbral=$GATEWAY_CB_FAILURE_THRESHOLD abierto=${GATEWAY_CB_OPEN_MS}ms lectura=${GATEWAY_CB_READ_TIMEOUT_MS}ms reintentos=$GATEWAY_CB_READ_RETRIES sesión=$GATEWAY_SESSION_CHECK ttl=${GATEWAY_SESSION_CACHE_TTL_MS}ms"' 2>&1
+    docker exec "$(docker compose -p votaciones ps -q "$r")" sh -c 'echo "CB=$GATEWAY_CIRCUIT_BREAKER umbral=$GATEWAY_CB_FAILURE_THRESHOLD abierto=${GATEWAY_CB_OPEN_MS}ms lectura=${GATEWAY_CB_READ_TIMEOUT_MS}ms reintentos=$GATEWAY_CB_READ_RETRIES sesión=$GATEWAY_SESSION_CHECK ttl=${GATEWAY_SESSION_CACHE_TTL_MS}ms"' 2>&1
   done
+  echo "Componentes integrados (D1, D2, C2):"
+  for lb in lb-gateway lb-identity; do
+    printf '  %s -> ' "$lb"
+    docker exec "$(docker compose -p votaciones ps -q "$lb")" sh -c 'grep -hoE "server [0-9.]+:[0-9]+" /etc/nginx/stream.d/*.conf 2>/dev/null | tr "\n" " "' 2>&1; echo
+  done
+  printf '  consul: '; docker inspect -f '{{.State.Status}} {{if .State.Health}}{{.State.Health.Status}}{{end}}' "$(docker compose -p votaciones ps -q consul)" 2>&1
+  printf '  redis:  '; docker inspect -f '{{.State.Status}} {{if .State.Health}}{{.State.Health.Status}}{{end}}' "$(docker compose -p votaciones ps -q redis)" 2>&1
+  printf '  rabbitmq (nodos): '; docker compose -p votaciones ps --format '{{.Service}}' | grep -c '^rabbitmq[0-9-]*$'
+  echo "  No integrados en esta corrida: C1 (PostgreSQL en espera) y C3 (clúster de RabbitMQ)."
   echo "Contenedores del proyecto:"
   docker compose -p votaciones ps --format '  {{.Name}}\t{{.Status}}'
 } > "$OUT/00-condiciones.txt" 2>&1
@@ -80,6 +89,7 @@ step 01-secure-channel     "1 Secure Channel"       bash "$HERE/verify-secure-ch
 step 02-reverse-proxy-static "2 Reverse Proxy"      bash docs/p3-reverse-proxy/verify-reverse-proxy.sh --static
 step 03-reverse-proxy-live "2 Reverse Proxy"        bash docs/p3-reverse-proxy/verify-reverse-proxy.sh
 step 04-segmentation       "3 Network Segmentation" env MSYS_NO_PATHCONV=1 bash docs/p3-network-segmentation/verify-segmentation.sh
+step 04b-redis-segmentation "3 Network Segmentation" bash "$HERE/verify-p4-redis-segmentation.sh"
 step 05-waf                "4 WAF"                  bash docs/p3-waf/verify-waf.sh
 step 06-rbac-live          "5 RBAC"                 rbac_live
 step 07-rbac-unit-identity "5 RBAC"                 "$VENV_PY" -m pytest -q identity/tests/test_rbac.py

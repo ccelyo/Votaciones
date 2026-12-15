@@ -6,6 +6,7 @@ import { after, afterEach, before, beforeEach, describe, test } from "node:test"
 import { createGateway } from "../src/app.ts";
 import { CircuitBreaker, CircuitOpenError, classifyStatus, type CircuitState, type Permit } from "../src/circuitBreaker.ts";
 import { loadConfig } from "../src/config.ts";
+import { RateLimiter, type RateLimitCounter } from "../src/rateLimit.ts";
 import { identityClaims, jwks, newKey, signRs256 } from "./keys.ts";
 
 const delay = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
@@ -237,7 +238,20 @@ async function startGateway(env: Record<string, string> = {}): Promise<string> {
     GATEWAY_UPSTREAM_TIMEOUT_MS: "3000",
     ...env,
   });
-  const gateway = createGateway(config, { log: (entry) => logs.push(entry), now: () => clock });
+  // Desde el Cache-Aside (#51) el Gateway exige un limitador compartido; en las pruebas, en memoria.
+  const counts = new Map<string, number>();
+  const counter: RateLimitCounter = {
+    async increment(key, windowMs) {
+      const count = (counts.get(key) ?? 0) + 1;
+      counts.set(key, count);
+      return { count, ttlMs: windowMs };
+    },
+  };
+  const gateway = createGateway(config, {
+    log: (entry) => logs.push(entry),
+    now: () => clock,
+    rateLimiter: new RateLimiter(config.rateLimits, counter),
+  });
   const server = createServer((req, res) => void gateway.handle(req, res));
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   gateways.push(server);

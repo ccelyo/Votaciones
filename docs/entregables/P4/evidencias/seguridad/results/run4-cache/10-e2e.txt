@@ -1,0 +1,25 @@
+POST /api/auth/login -> 200
+POST /api/auth/login/mfa -> 200
+POST /api/auth/login -> 200
+POST /api/auth/login/mfa -> 200
+GET /api/auth/me -> 200
+POST /api/elections -> 201
+{'election_id': '12', 'status': 'open'}
+POST /api/identity/elections/12/voters -> 201
+(201, {'user_id': 14, 'election_id': '12', 'is_eligible': True, 'has_voted': False})
+GET /api/ballots/elections/12/parameters -> 200
+POST /api/identity/tokens/blind -> 200
+{'kid': '724f556c8336c88b', 'variant': 'RSABSSA-SHA384-PSS-Randomized'}
+POST /api/ballots -> 201
+(201, {'election_id': '12', 'ballot_hash': 'DdGuXCDzuNpLJ_s-JpWgw764y1bth2H_8RfEFhfcH7U', 'receipt': 'eyJ2IjoxLCJlbGVjdGlvbl9pZCI6IjEyIiwiYmFsbG90X2hhc2giOiJEZEd1WENEenVOcExKX3MtSnBXZ3c3NjR5MWJ0aDJIXzhSZkVGaGZjSDdVIiwic2lnbmF0dXJlIjoiTDBaN3ZXVVB0M3RUS01wX21UT2JUXzNZbDQ5Y3gxcXNsT3dtM3NNdGdMRHNkc1JRc3U4Q1NTalhpTm5ZUDg4SWJaRGJPdFdPcGNreDZQNGxOU3d2QVEifQ', 'replayed': False})
+POST /api/ballots -> 200
+replay: 200
+POST /api/elections/12/close -> 200
+200
+POST /api/tally/elections/12 -> 200
+(200, {'election_id': '12', 'total_ballots': 1, 'invalid_ballots': 0, 'results': [{'option': 'candidata-1', 'votes': 1}, {'option': 'candidato-2', 'votes': 0}, {'option': 'voto-en-blanco', 'votes': 0}], 'tallied_at': '2026-12-15T00:59:47.148083677Z', 'event_id': '3b608579-afc9-52d0-b57a-c8983076b656', 'reused': False})
+POST /api/tally/elections/12 -> 200
+(200, {'election_id': '12', 'total_ballots': 1, 'invalid_ballots': 0, 'results': [{'option': 'candidata-1', 'votes': 1}, {'option': 'candidato-2', 'votes': 0}, {'option': 'voto-en-blanco', 'votes': 0}], 'tallied_at': '2026-12-15T00:59:47.148083677Z', 'event_id': '3b608579-afc9-52d0-b57a-c8983076b656', 'reused': True})
+GET /api/tally/elections/12 -> 200
+(200, {'election_id': '12', 'total_ballots': 1, 'invalid_ballots': 0, 'results': [{'option': 'candidata-1', 'votes': 1}, {'option': 'candidato-2', 'votes': 0}, {'option': 'voto-en-blanco', 'votes': 0}], 'tallied_at': '2026-12-15T00:59:47.148083677Z', 'event_id': '3b608579-afc9-52d0-b57a-c8983076b656', 'reused': False})
+ELECTION_ID 12

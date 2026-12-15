@@ -1,0 +1,28 @@
+Reverse Proxy · modo estático (sin daemon de Docker)
+
+Estático 1. Solo el WAF y mobile publican puertos (docker compose config)
+  ✔ waf publica ['3000', '8088'] (esperado ['3000', '8088'])
+  ✔ mobile publica ['8092'] (esperado ['8092'])
+  ✔ identity-1 sin puertos en el host
+  ✔ identity-2 sin puertos en el host
+  ✔ identity-3 sin puertos en el host
+  ✔ gateway-1 sin puertos en el host
+  ✔ gateway-2 sin puertos en el host
+  ✔ gateway-3 sin puertos en el host
+  ✔ platform sin puertos en el host
+  ✔ ballot sin puertos en el host
+  ✔ tally sin puertos en el host
+  ✔ analytics sin puertos en el host
+  ✔ blind-signature sin puertos en el host
+  ✔ election sin puertos en el host
+  ✔ ningún otro servicio publica puertos
+Estático 2. El Gateway (sus 3 réplicas) comprueba la sesión en identity
+  ✔ GATEWAY_SESSION_CHECK=identity
+  ✔ GATEWAY_AUTH_URL=https://identity:8000 (mTLS hacia identity)
+  ✔ GATEWAY_SESSION_CACHE_TTL_MS=5000
+Estático 3. La CLI no usa rutas internas de los servicios
+  ✔ todos los literales de ruta de admin-cli/src/main son /api/... o sufijos conocidos
+  ✔ ApiClient.send() valida cada ruta con requireCatalogPath
+  ✔ pruebas de la CLI: todos los comandos piden solo /api/ y ApiClient rechaza rutas internas
+
+Resultado: 21 correctos, 0 fallidos.

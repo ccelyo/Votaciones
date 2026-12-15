@@ -55,6 +55,8 @@ export interface UpstreamTrace {
   attempts?: number;
   /** Estado del circuito al decidir la petición. */
   circuit?: CircuitState;
+  /** Resultado de la caché de lectura (Cache-Aside): hit, miss o bypass. */
+  cache?: string;
 }
 
 /** El circuito no admite la petición: se responde 503 sin contactar el servicio. */

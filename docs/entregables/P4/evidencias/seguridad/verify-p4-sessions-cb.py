@@ -12,9 +12,19 @@ B. El Circuit Breaker no altera las respuestas 401/403 (escenarios 2 y 5).
    ruta de usuario → 503 rápido. Ninguna de esas respuestas contacta a analytics
    (attempts=0, forwarded=false). analytics se reanuda siempre (finally).
 
+C. Seguridad de la caché de lectura (D2, Cache-Aside con Redis) en una ruta autenticada
+   cacheable (`GET /api/elections/:id/parameters`, acceso `user`): la caché se comparte entre réplicas,
+   la clave separa a cada usuario, sin token se responde 401 sin consultar la caché, y tras
+   el logout el token revocado recibe 401 en las 3 réplicas aunque la respuesta siga en
+   Redis (forwarded=false y sin acierto de caché en el log). Además, una respuesta que el
+   servicio marca `Cache-Control: no-store` (Tally) no se sirve nunca desde la caché.
+
 Las peticiones directas a cada réplica salen de un contenedor efímero (espivota/netfw:dev)
-que comparte el espacio de red del WAF y presenta el certificado del WAF: el mismo camino
-que usa el WAF. Los tokens se pasan por variables de entorno, no por la línea de comandos,
+que comparte el espacio de red de lb-gateway y presenta el certificado del WAF: con D1 el
+WAF ya solo llega al balanceador (capa 4, reenvía el mTLS del WAF), y el balanceador llega
+a cada réplica por lb-gw-net. Se usa la IP de esa red (--connect-to) porque el nombre de la
+réplica también resuelve por discovery-net, que solo admite el health check de Consul.
+En run3 (topología sin D1) las sondas salían del espacio de red del WAF. Los tokens se pasan por variables de entorno, no por la línea de comandos,
 y no se imprimen. Las credenciales son las de la semilla de desarrollo (públicas en el repo).
 
 Uso (desde la raíz del repo, con el stack levantado):
@@ -73,14 +83,17 @@ def container(service):
 
 
 # Script que corre dentro del contenedor efímero. Cada línea de $REQS es
-# "etiqueta|método|host|ruta|token" (token: V, BAD o vacío). Con LOOP=1, la primera línea
+# "etiqueta|método|host|ruta|token" (token: V, W, BAD o vacío). $MAP lleva los
+# --connect-to "réplica:8088:IP:8088" de cada réplica. Con LOOP=1, la primera línea
 # se repite hasta que el circuito responde 503 en menos de 1 s (o 10 intentos).
 PROBE_SH = r'''
 run() {
   label=$1 method=$2 host=$3 path=$4 tok=$5
   set -- -s -o /dev/null -D /tmp/h -m 25 -w '%{http_code} %{time_total}' --cacert /ca/ca.crt \
          --cert /c/tls.crt --key /c/tls.key -X "$method"
-  case "$tok" in V) set -- "$@" -H "Authorization: Bearer $V";; BAD) set -- "$@" -H "Authorization: Bearer invalid.token.value";; esac
+  ct=$(echo "$MAP" | tr ' ' '\n' | grep "^$host:" | head -1)
+  [ -n "$ct" ] && set -- "$@" --connect-to "$ct"
+  case "$tok" in V) set -- "$@" -H "Authorization: Bearer $V";; W) set -- "$@" -H "Authorization: Bearer $W";; BAD) set -- "$@" -H "Authorization: Bearer invalid.token.value";; esac
   [ "$method" = POST ] && set -- "$@" -H 'content-type: application/json' --data '{}'
   res=$(curl "$@" "https://$host:8088$path"); rid=$(grep -i '^x-request-id:' /tmp/h | tr -d '\r' | awk '{print $2}')
   echo "$label $res ${rid:--}"
@@ -99,14 +112,21 @@ done
 '''
 
 
-def probe(reqs, token="", loop=False):
-    """Ejecuta las peticiones desde el espacio de red del WAF. -> [(etiqueta, código, s, request_id)]"""
+def netip(service, network):
+    fmt = '{{with index .NetworkSettings.Networks "%s_%s"}}{{.IPAddress}}{{end}}' % (P, network)
+    return subprocess.run(["docker", "inspect", "--format", fmt, container(service)],
+                          capture_output=True, text=True, check=True).stdout.strip()
+
+
+def probe(reqs, token="", loop=False, token2=""):
+    """Ejecuta las peticiones desde el espacio de red de lb-gateway. -> [(etiqueta, código, s, request_id)]"""
     root = os.path.abspath(".dev-certs")
-    env = dict(os.environ, V=token, REQS="\n".join(reqs), LOOP="1" if loop else "0")
+    mapping = " ".join(f"{r}:8088:{netip(r, 'lb-gw-net')}:8088" for r in REPLICAS)
+    env = dict(os.environ, V=token, W=token2, MAP=mapping, REQS="\n".join(reqs), LOOP="1" if loop else "0")
     out = subprocess.run(
-        ["docker", "run", "--rm", "--network", f"container:{container('waf')}",
+        ["docker", "run", "--rm", "--network", f"container:{container('lb-gateway')}",
          "-v", f"{root}/ca-public:/ca:ro", "-v", f"{root}/waf:/c:ro",
-         "-e", "V", "-e", "REQS", "-e", "LOOP", "--entrypoint", "sh", IMG, "-c", PROBE_SH],
+         "-e", "V", "-e", "W", "-e", "MAP", "-e", "REQS", "-e", "LOOP", "--entrypoint", "sh", IMG, "-c", PROBE_SH],
         capture_output=True, text=True, env=env, timeout=400).stdout
     rows = []
     for line in out.splitlines():
@@ -219,6 +239,70 @@ def section_b():
     return rows
 
 
+def find_tallied_election(token):
+    """Una elección con conteo publicado (Tally responde con `Cache-Control: no-store`)."""
+    admin = login("admin1")
+    code, body, _ = call("GET", "/api/elections", token=admin)
+    ids = []
+    if code == 200:
+        data = json.loads(body)
+        items = data if isinstance(data, list) else data.get("elections", data.get("items", []))
+        ids = sorted({str(e.get("id", e.get("election_id"))) for e in items if isinstance(e, dict)},
+                     key=lambda x: int(x) if x.isdigit() else 0, reverse=True)
+    for eid in ids[:20]:
+        if call("GET", f"/api/tally/elections/{eid}", token=token)[0] == 200:
+            return eid
+    return None
+
+
+def section_c():
+    print("C. Caché de lectura (Redis) en una ruta autenticada")
+    since = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    time.sleep(1)
+    t1, t2 = login("votante1"), login("votante2")
+    eid = find_tallied_election(t1)
+    if not eid:
+        check("C", "hay una elección con conteo para probar la caché", False,
+              "ninguna; ejecutar antes el E2E de voto (docs/demo/e2e_vote.py)")
+        return
+    route = f"/api/elections/{eid}/parameters"
+    tally = f"/api/tally/elections/{eid}"
+    before = probe([f"tally-1-gateway-1|GET|gateway-1|{tally}|V",
+                    f"tally-2-gateway-1|GET|gateway-1|{tally}|V",
+                    f"u1-llena-gateway-1|GET|gateway-1|{route}|V",
+                    f"u1-repite-gateway-2|GET|gateway-2|{route}|V",
+                    f"u2-primera-gateway-3|GET|gateway-3|{route}|W",
+                    f"sin-token-gateway-1|GET|gateway-1|{route}|"], t1, token2=t2)
+    status, _, _ = call("POST", "/api/auth/logout", token=t1)
+    check("C", "logout de votante1 por el WAF", 200 <= status < 300, f"HTTP {status}")
+    after = probe([f"u1-revocado-{r}|GET|{r}|{route}|V" for r in REPLICAS], t1)
+    time.sleep(2)
+    by_id, _ = gateway_logs(since)
+    log = {label: (code, by_id.get(rid, {})) for label, code, _, rid in before + after}
+
+    def show(label):
+        code, e = log.get(label, ("?", {}))
+        return f"HTTP {code}; log: réplica={e.get('_replica')} cache={e.get('cache')} forwarded={e.get('forwarded')}"
+    codes = [log.get(f"tally-{k}-gateway-1", ("?", {})) for k in (1, 2)]
+    check("C", f"{tally} (Tally envía Cache-Control: no-store) no se sirve desde la caché al repetirlo",
+          all(c == "200" and e.get("cache") != "hit" and e.get("forwarded") is True for c, e in codes),
+          "; ".join(show(f"tally-{k}-gateway-1") for k in (1, 2)))
+    code, e = log.get("u1-repite-gateway-2", ("?", {}))
+    check("C", f"votante1 repite {route} en otra réplica: acierto en la caché compartida (Redis)",
+          code == "200" and e.get("cache") == "hit", show("u1-repite-gateway-2"))
+    code, e = log.get("u2-primera-gateway-3", ("?", {}))
+    check("C", "votante2 no recibe la entrada cacheada de votante1 (clave por usuario)",
+          code == "200" and e.get("cache") != "hit", show("u2-primera-gateway-3"))
+    code, e = log.get("sin-token-gateway-1", ("?", {}))
+    check("C", "sin token: 401 antes de consultar la caché",
+          code == "401" and e.get("forwarded") is False and e.get("cache") != "hit", show("sin-token-gateway-1"))
+    for r in REPLICAS:
+        label = f"u1-revocado-{r}"
+        code, e = log.get(label, ("?", {}))
+        check("C", f"{r}: token revocado de votante1 → 401 aunque su respuesta siga en la caché",
+              code == "401" and e.get("forwarded") is False and e.get("cache") != "hit", show(label))
+
+
 def main():
     print(f"Complemento P4 · {dt.datetime.now(dt.timezone.utc).isoformat(timespec='seconds')}")
     cb = subprocess.run(["docker", "exec", container("gateway-1"), "printenv", "GATEWAY_CIRCUIT_BREAKER"],
@@ -227,6 +311,7 @@ def main():
         print(f"GATEWAY_CIRCUIT_BREAKER={cb or '(vacío)'}: la sección B requiere el patrón activo", file=sys.stderr)
         return 2
     section_a()
+    section_c()
     rows = section_b()
     failed = [r for r in results if not r["ok"]]
     print(f"\nResultado: {len(results) - len(failed)} correctos, {len(failed)} fallidos.")
