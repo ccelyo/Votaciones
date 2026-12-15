@@ -312,7 +312,8 @@ def measure(label, out, timeout):
             token=token,
         )
         if status == 200:
-            seen = participation.get("total_ballots", 0)
+            # El endpoint de participación devuelve el conteo en `ballots_received`.
+            seen = participation.get("ballots_received", participation.get("total_ballots", 0))
             polls.append(seen)
         elif status not in (404, 503):
             polls.append(f"{status}: {participation}")
