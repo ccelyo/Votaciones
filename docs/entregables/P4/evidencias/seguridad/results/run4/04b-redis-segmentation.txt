@@ -1,0 +1,33 @@
+Segmentación de Redis · 2026-12-15T00:42:04Z · commit 058e0e8
+1. Sidecar de ACL y privilegios
+  [OK]    redis-fw: política INPUT DROP, 1 flujo(s) permitido(s)
+  [OK]    redis sin NET_ADMIN
+  [OK]    redis no publica puertos en el host
+  [OK]    redis solo está en: votaciones_cache-net 
+2. Flujos permitidos: solo las réplicas del Gateway (red cache-net)
+  [OK]    gateway-1 -> redis:6379 conecta (permitido)
+  [OK]    gateway-2 -> redis:6379 conecta (permitido)
+  [OK]    gateway-3 -> redis:6379 conecta (permitido)
+3. Conexiones no necesarias hacia Redis
+  [OK]    waf -> redis:6379 sin red compartida (nombre no resuelve)
+  [OK]    platform -> redis:6379 sin red compartida (nombre no resuelve)
+  [OK]    lb-gateway -> redis:6379 sin red compartida (nombre no resuelve)
+  [OK]    lb-identity -> redis:6379 sin red compartida (nombre no resuelve)
+  [OK]    identity-1 -> redis:6379 sin red compartida (nombre no resuelve)
+  [OK]    consul -> redis:6379 sin red compartida (nombre no resuelve)
+  [OK]    analytics -> redis:6379 sin red compartida (nombre no resuelve)
+  [OK]    tally -> redis:6379 sin red compartida (nombre no resuelve)
+  [OK]    ballot -> redis:6379 sin red compartida (nombre no resuelve)
+  [OK]    election -> redis:6379 sin red compartida (nombre no resuelve)
+  [OK]    notification -> redis:6379 sin red compartida (nombre no resuelve)
+  [OK]    interop-adapter -> redis:6379 sin red compartida (nombre no resuelve)
+4. Redis comprometido intentando moverse
+  [OK]    redis -> ballot:8080 sin red compartida (nombre no resuelve)
+  [OK]    redis -> consul:8501 sin red compartida (nombre no resuelve)
+  [OK]    redis -> gateway-1:8088 descartado por la ACL de entrada
+  [OK]    redis -> identity:8000 sin red compartida (nombre no resuelve)
+  [OK]    redis -> lb-gateway:8088 sin red compartida (nombre no resuelve)
+  [OK]    redis -> postgres:5432 sin red compartida (nombre no resuelve)
+  [OK]    redis -> rabbitmq:5672 sin red compartida (nombre no resuelve)
+
+Resultado: 26 correctos, 0 fallidos.

@@ -1,0 +1,79 @@
+Fecha (UTC):    2026-12-15T00:57:19Z
+Commit:         058e0e85ba45932124a23bd4c7a29486b33b9375 (docs/p4-seguridad-run4)
+Árbol de trabajo:
+   M docs/entregables/P4/evidencias/seguridad/run-all.sh
+   M docs/entregables/P4/evidencias/seguridad/verify-p4-sessions-cb.py
+   M docs/entregables/P4/evidencias/seguridad/verify-secure-channel.sh
+  ?? docs/entregables/P4/evidencias/seguridad/results/run4-cache/
+  ?? docs/entregables/P4/evidencias/seguridad/results/run4/
+  ?? docs/entregables/P4/evidencias/seguridad/verify-p4-redis-segmentation.sh
+origin/main:    e6e79ec8260993270ee60c484f14358a5784cf04
+Docker:         29.9.2 · 5.6.1
+Node:           v26.13.1 · Python: Python 3.13.1 · curl 8.17.0 (x86_64-w64-mingw32) libcurl/8.17.0 Schannel zlib/1.3.1 brotli/1.2.0 zstd/1.5.7 libidn2/2.3.8 libpsl/0.21.5 libssh2/1.11.1
+Adaptaciones:   CURL_HOME=C:/Users/Lenovo/AppData/Local/Temp/tmp.mUy6JVY1AY PYTHONUTF8=1 python3=/tmp/tmp.mUy6JVY1AY/python3
+Circuit Breaker por réplica:
+  gateway-1: CB=on umbral=5 abierto=10000ms lectura=3000ms reintentos=2 sesión=identity ttl=5000ms
+  gateway-2: CB=on umbral=5 abierto=10000ms lectura=3000ms reintentos=2 sesión=identity ttl=5000ms
+  gateway-3: CB=on umbral=5 abierto=10000ms lectura=3000ms reintentos=2 sesión=identity ttl=5000ms
+Componentes integrados (D1, D2, C2):
+  lb-gateway -> server 10.89.71.5:8088 server 10.89.71.4:8088 server 10.89.71.3:8088 
+  lb-identity -> server 10.89.73.2:8000 server 10.89.73.5:8000 server 10.89.73.4:8000 
+  consul: running healthy
+  redis:  running healthy
+  rabbitmq (nodos): 1
+  No integrados en esta corrida: C1 (PostgreSQL en espera) y C3 (clúster de RabbitMQ).
+Contenedores del proyecto:
+3817e1556505_votaciones-identity-2-fw-1	Up 2 hours
+923278c18cf1_votaciones-gateway-1-1	Up 2 hours (healthy)
+a74a074efd69_votaciones-gateway-3-1	Up 2 hours (healthy)
+df8368d7159f_votaciones-identity-3-fw-1	Up 2 hours
+ed0389c0f0cd_votaciones-gateway-2-1	Up 2 hours (healthy)
+votaciones-analytics-1	Up 25 hours
+votaciones-analytics-fw-1	Up 2 hours
+votaciones-ballot-1	Up 25 hours
+votaciones-ballot-fw-1	Up 2 hours
+votaciones-blind-signature-1	Up 25 hours (healthy)
+votaciones-consul-1	Up 2 hours (healthy)
+votaciones-consul-fw-1	Up 2 hours
+votaciones-election-1	Up 25 hours (healthy)
+votaciones-election-fw-1	Up 2 hours
+votaciones-gateway-1-fw-1	Up 2 hours
+votaciones-gateway-1-reg-1	Up 2 hours
+votaciones-gateway-2-fw-1	Up 2 hours
+votaciones-gateway-2-reg-1	Up 2 hours
+votaciones-gateway-3-fw-1	Up 2 hours
+votaciones-gateway-3-reg-1	Up 2 hours
+votaciones-identity-1-1	Up 2 hours (healthy)
+votaciones-identity-1-fw-1	Up 2 hours
+votaciones-identity-1-reg-1	Up 2 hours
+votaciones-identity-2-1	Up 2 hours (healthy)
+votaciones-identity-2-reg-1	Up 2 hours
+votaciones-identity-3-1	Up 2 hours (healthy)
+votaciones-identity-3-reg-1	Up 2 hours
+votaciones-interop-adapter-1	Up 25 hours (healthy)
+votaciones-interop-adapter-fw-1	Up 2 hours
+votaciones-lb-gateway-1	Up 2 hours (healthy)
+votaciones-lb-gateway-fw-1	Up 2 hours
+votaciones-lb-identity-1	Up 2 hours (healthy)
+votaciones-lb-identity-fw-1	Up 2 hours
+votaciones-mobile-1	Up 25 hours
+votaciones-mongo-1	Up 25 hours (healthy)
+votaciones-mongo-results-1	Up 25 hours (healthy)
+votaciones-notification-1	Up 25 hours
+votaciones-notification-fw-1	Up 2 hours
+votaciones-notifications-mongo-1	Up 25 hours (healthy)
+votaciones-platform-1	Up 25 hours
+votaciones-platform-fw-1	Up 2 hours
+votaciones-postgres-1	Up 25 hours (healthy)
+votaciones-postgres-census-1	Up 25 hours (healthy)
+votaciones-postgres-elections-1	Up 25 hours (healthy)
+votaciones-rabbitmq-1	Up 2 hours (healthy)
+votaciones-rabbitmq-fw-1	Up 2 hours
+votaciones-redis-1	Up 2 hours (healthy)
+votaciones-redis-fw-1	Up 2 hours
+votaciones-soap-registry-1	Up 25 hours (healthy)
+votaciones-soap-registry-fw-1	Up 2 hours
+votaciones-tally-1	Up 25 hours (healthy)
+votaciones-tally-fw-1	Up 2 hours
+votaciones-waf-1	Up 2 hours (healthy)
+votaciones-waf-fw-1	Up 2 hours
