@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 
 	amqp "github.com/rabbitmq/amqp091-go"
 )
@@ -14,9 +15,27 @@ type ElectionConsumer struct {
 	channel *amqp.Channel
 }
 
-// DialElectionConsumer declares the durable exchange, the ballot queue and its bindings.
-func DialElectionConsumer(uri string) (*ElectionConsumer, error) {
-	conn, err := amqp.Dial(uri)
+// DialElectionConsumer declares the durable exchange, the ballot queue and its
+// bindings. It tries every candidate URI in order, so a node outage during a
+// restart does not keep the consumer down.
+func DialElectionConsumer(values ...string) (*ElectionConsumer, error) {
+	uris := normalizeURIs(values)
+	if len(uris) == 0 {
+		return nil, fmt.Errorf("rabbitmq: no AMQP URI configured")
+	}
+	var lastErr error
+	for _, uri := range uris {
+		consumer, err := dialElectionConsumer(uri)
+		if err == nil {
+			return consumer, nil
+		}
+		lastErr = err
+	}
+	return nil, lastErr
+}
+
+func dialElectionConsumer(uri string) (*ElectionConsumer, error) {
+	conn, err := amqp.DialConfig(uri, amqp.Config{Heartbeat: 10 * time.Second})
 	if err != nil {
 		return nil, fmt.Errorf("rabbitmq dial: %w", err)
 	}
@@ -30,7 +49,11 @@ func DialElectionConsumer(uri string) (*ElectionConsumer, error) {
 		_ = conn.Close()
 		return nil, fmt.Errorf("rabbitmq exchange: %w", err)
 	}
-	if _, err := channel.QueueDeclare(ElectionQueue, true, false, false, false, nil); err != nil {
+	// The queue is quorum so its contents survive the loss of one node. The
+	// type must match definitions.json; it cannot be changed in place.
+	if _, err := channel.QueueDeclare(ElectionQueue, true, false, false, false, amqp.Table{
+		"x-queue-type": "quorum",
+	}); err != nil {
 		_ = channel.Close()
 		_ = conn.Close()
 		return nil, fmt.Errorf("rabbitmq queue: %w", err)
@@ -42,6 +65,7 @@ func DialElectionConsumer(uri string) (*ElectionConsumer, error) {
 			return nil, fmt.Errorf("rabbitmq bind: %w", err)
 		}
 	}
+	// Per-consumer prefetch: quorum queues reject global QoS.
 	if err := channel.Qos(8, 0, false); err != nil {
 		_ = channel.Close()
 		_ = conn.Close()

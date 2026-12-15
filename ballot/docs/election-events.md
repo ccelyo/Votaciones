@@ -2,7 +2,8 @@
 
 Ballot escucha la cola durable `ballot.elections`, enlazada al exchange
 `election.events` (topic) con las routing keys `election.created` y
-`election.closed`. Usa la misma variable `BALLOT_RABBITMQ_URI` que el aviso
+`election.closed`. Usa las mismas variables `BALLOT_RABBITMQ_URIS` /
+`BALLOT_RABBITMQ_URI` que el aviso
 `votes.cast`. Si la variable está vacía, la urna sigue recibiendo elecciones
 por el gRPC interno.
 

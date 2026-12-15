@@ -12,13 +12,13 @@ import { GatewayRedisStore } from "./redis-store.ts";
 import { createPeerTransport, createUpstreamTransport, loadGatewayTlsOptions } from "./transport.ts";
 
 const config = loadConfig();
-if (!config.redisUrl || !config.rabbitmqUrl) {
-  throw new Error("GATEWAY_REDIS_URL and GATEWAY_RABBITMQ_URL are required");
+if (!config.redisUrl || config.rabbitmqUrls.length === 0) {
+  throw new Error("GATEWAY_REDIS_URL and GATEWAY_RABBITMQ_URL/URIS are required");
 }
 
 const log = (entry: Record<string, unknown>) => console.log(JSON.stringify(entry));
 const redisStore = new GatewayRedisStore(config, log);
-const invalidationConsumer = new CacheEventConsumer(config.rabbitmqUrl, redisStore, log);
+const invalidationConsumer = new CacheEventConsumer(config.rabbitmqUrls, redisStore, log);
 
 async function start(): Promise<void> {
   await redisStore.connect();

@@ -58,7 +58,7 @@ func run(logger *slog.Logger) error {
 		return err
 	}
 	ballotClient := ballotclient.New(cfg.BallotURL, cfg.BallotToken, cfg.HTTPTimeout, ballotTLS)
-	broker := publisher.NewRabbit(cfg.RabbitMQURI, cfg.Exchange, cfg.PublishAttempts)
+	broker := publisher.NewRabbit(cfg.RabbitMQURIs, cfg.Exchange, cfg.PublishAttempts)
 	defer func() { _ = broker.Close() }()
 
 	service := tally.New(ballotClient, broker, defaultDecryptor, cfg.AllowPlaintext, logger)

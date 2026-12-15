@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"strings"
 	"sync"
 	"time"
 
@@ -29,7 +30,8 @@ type Publisher interface {
 // Rabbit is a lazily connected AMQP publisher. A mutex serializes publishes,
 // which is fine for one scrutiny at a time and makes confirms unambiguous.
 type Rabbit struct {
-	uri      string
+	uris     []string
+	next     int
 	exchange string
 	attempts int
 
@@ -40,12 +42,19 @@ type Rabbit struct {
 }
 
 // NewRabbit builds a publisher. The connection is opened on first use so the
-// service can start while the broker finishes booting.
-func NewRabbit(uri, exchange string, attempts int) *Rabbit {
+// service can start while the broker finishes booting. The candidates are
+// tried in order and the publisher rotates to the next one after a failure.
+func NewRabbit(uris []string, exchange string, attempts int) *Rabbit {
+	clean := make([]string, 0, len(uris))
+	for _, uri := range uris {
+		if value := strings.TrimSpace(uri); value != "" {
+			clean = append(clean, value)
+		}
+	}
 	if attempts < 1 {
 		attempts = 1
 	}
-	return &Rabbit{uri: uri, exchange: exchange, attempts: attempts}
+	return &Rabbit{uris: clean, exchange: exchange, attempts: attempts}
 }
 
 // Publish sends the envelope and waits for the broker confirmation.
@@ -70,6 +79,10 @@ func (p *Rabbit) Publish(ctx context.Context, envelope events.Envelope) error {
 			return err
 		}
 		lastErr = err
+		// The next attempt starts with the following node.
+		p.mu.Lock()
+		p.next++
+		p.mu.Unlock()
 	}
 	if lastErr == nil {
 		lastErr = ErrUnavailable
@@ -148,35 +161,55 @@ func (p *Rabbit) channelLocked() (*amqp.Channel, error) {
 		return p.ch, nil
 	}
 	p.resetLocked()
+	if len(p.uris) == 0 {
+		return nil, fmt.Errorf("rabbitmq: no AMQP URI configured")
+	}
 
+	var lastErr error
+	for attempt := 0; attempt < len(p.uris); attempt++ {
+		uri := p.uris[p.next%len(p.uris)]
+		if err := p.connectLocked(uri); err != nil {
+			lastErr = err
+			p.next++
+			continue
+		}
+		return p.ch, nil
+	}
+	if lastErr == nil {
+		lastErr = fmt.Errorf("no AMQP node reachable")
+	}
+	return nil, lastErr
+}
+
+func (p *Rabbit) connectLocked(uri string) error {
 	dialer := &net.Dialer{Timeout: 10 * time.Second}
-	conn, err := amqp.DialConfig(p.uri, amqp.Config{
+	conn, err := amqp.DialConfig(uri, amqp.Config{
 		Heartbeat: 10 * time.Second,
 		Locale:    "en_US",
 		Dial:      dialer.Dial,
 	})
 	if err != nil {
-		return nil, fmt.Errorf("dial rabbitmq: %w", err)
+		return fmt.Errorf("dial rabbitmq: %w", err)
 	}
 	channel, err := conn.Channel()
 	if err != nil {
 		_ = conn.Close()
-		return nil, fmt.Errorf("open rabbitmq channel: %w", err)
+		return fmt.Errorf("open rabbitmq channel: %w", err)
 	}
 	if err := channel.ExchangeDeclare(p.exchange, amqp.ExchangeTopic, true, false, false, false, nil); err != nil {
 		_ = channel.Close()
 		_ = conn.Close()
-		return nil, fmt.Errorf("declare exchange %q: %w", p.exchange, err)
+		return fmt.Errorf("declare exchange %q: %w", p.exchange, err)
 	}
 	if err := channel.Confirm(false); err != nil {
 		_ = channel.Close()
 		_ = conn.Close()
-		return nil, fmt.Errorf("enable publisher confirms: %w", err)
+		return fmt.Errorf("enable publisher confirms: %w", err)
 	}
 	p.conn = conn
 	p.ch = channel
 	p.ret = channel.NotifyReturn(make(chan amqp.Return, 1))
-	return channel, nil
+	return nil
 }
 
 func (p *Rabbit) resetLocked() {

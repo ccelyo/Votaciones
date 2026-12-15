@@ -637,6 +637,14 @@ test("Redis exige rediss y certificados mTLS", () => {
   );
 });
 
+test("RabbitMQ acepta varias URLs y la singular como respaldo", () => {
+  const plural = loadConfig({ GATEWAY_RABBITMQ_URIS: "amqp://a:5672, amqp://b:5672" });
+  assert.deepEqual(plural.rabbitmqUrls, ["amqp://a:5672", "amqp://b:5672"]);
+
+  const singular = loadConfig({ GATEWAY_RABBITMQ_URL: "amqp://legacy:5672" });
+  assert.deepEqual(singular.rabbitmqUrls, ["amqp://legacy:5672"]);
+});
+
 describe("operaciones administrativas en el catálogo", () => {
   let gw: { url: string; close: () => void };
   before(async () => {
