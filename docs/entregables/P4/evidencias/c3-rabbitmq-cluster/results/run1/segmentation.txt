@@ -1,0 +1,25 @@
+ok: rabbitmq-1 sin puertos publicados
+ok: rabbitmq-2 sin puertos publicados
+ok: rabbitmq-3 sin puertos publicados
+ok: UI de management en 127.0.0.1
+ok: los tres nodos comparten mq-cluster-net y las seis redes de cliente
+ok: rabbitmq-bootstrap solo en mq-cluster-net
+aviso: no se pudieron leer las reglas de rabbitmq-1-fw (¿stack levantado?)
+-P INPUT DROP
+-P FORWARD ACCEPT
+-P OUTPUT ACCEPT
+-A INPUT -i lo -j ACCEPT
+-A INPUT -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT
+aviso: no se pudieron leer las reglas de rabbitmq-2-fw (¿stack levantado?)
+-P INPUT DROP
+-P FORWARD ACCEPT
+-P OUTPUT ACCEPT
+-A INPUT -i lo -j ACCEPT
+-A INPUT -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT
+aviso: no se pudieron leer las reglas de rabbitmq-3-fw (¿stack levantado?)
+-P INPUT DROP
+-P FORWARD ACCEPT
+-P OUTPUT ACCEPT
+-A INPUT -i lo -j ACCEPT
+-A INPUT -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT
+segmentación: OK

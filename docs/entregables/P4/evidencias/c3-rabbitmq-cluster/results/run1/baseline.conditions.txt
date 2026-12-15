@@ -1,0 +1,10 @@
+etiqueta: baseline
+modo: baseline
+fecha_utc: 2026-12-15T03:45:26Z
+commit: cf99a84
+carga: 40 papeletas, concurrencia 4
+gateway: https://localhost:8088
+rabbitmq-1: running
+rabbitmq-2: running
+rabbitmq-3: running
+versión: 4.4.0

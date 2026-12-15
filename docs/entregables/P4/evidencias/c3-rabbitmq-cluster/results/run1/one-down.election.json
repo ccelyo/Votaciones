@@ -1,0 +1,170 @@
+{
+  "label": "one-down",
+  "election_id": "5",
+  "election_name": "C3 one-down 1797307546",
+  "gateway": "https://localhost:8088",
+  "voters": [
+    {
+      "username": "c3-one-down-ff88293a-1",
+      "user_id": 95
+    },
+    {
+      "username": "c3-one-down-ff88293a-2",
+      "user_id": 96
+    },
+    {
+      "username": "c3-one-down-ff88293a-3",
+      "user_id": 97
+    },
+    {
+      "username": "c3-one-down-ff88293a-4",
+      "user_id": 98
+    },
+    {
+      "username": "c3-one-down-ff88293a-5",
+      "user_id": 99
+    },
+    {
+      "username": "c3-one-down-ff88293a-6",
+      "user_id": 100
+    },
+    {
+      "username": "c3-one-down-ff88293a-7",
+      "user_id": 101
+    },
+    {
+      "username": "c3-one-down-ff88293a-8",
+      "user_id": 102
+    },
+    {
+      "username": "c3-one-down-ff88293a-9",
+      "user_id": 103
+    },
+    {
+      "username": "c3-one-down-ff88293a-10",
+      "user_id": 104
+    },
+    {
+      "username": "c3-one-down-ff88293a-11",
+      "user_id": 105
+    },
+    {
+      "username": "c3-one-down-ff88293a-12",
+      "user_id": 106
+    },
+    {
+      "username": "c3-one-down-ff88293a-13",
+      "user_id": 107
+    },
+    {
+      "username": "c3-one-down-ff88293a-14",
+      "user_id": 108
+    },
+    {
+      "username": "c3-one-down-ff88293a-15",
+      "user_id": 109
+    },
+    {
+      "username": "c3-one-down-ff88293a-16",
+      "user_id": 110
+    },
+    {
+      "username": "c3-one-down-ff88293a-17",
+      "user_id": 111
+    },
+    {
+      "username": "c3-one-down-ff88293a-18",
+      "user_id": 112
+    },
+    {
+      "username": "c3-one-down-ff88293a-19",
+      "user_id": 113
+    },
+    {
+      "username": "c3-one-down-ff88293a-20",
+      "user_id": 114
+    },
+    {
+      "username": "c3-one-down-ff88293a-21",
+      "user_id": 115
+    },
+    {
+      "username": "c3-one-down-ff88293a-22",
+      "user_id": 116
+    },
+    {
+      "username": "c3-one-down-ff88293a-23",
+      "user_id": 117
+    },
+    {
+      "username": "c3-one-down-ff88293a-24",
+      "user_id": 118
+    },
+    {
+      "username": "c3-one-down-ff88293a-25",
+      "user_id": 119
+    },
+    {
+      "username": "c3-one-down-ff88293a-26",
+      "user_id": 120
+    },
+    {
+      "username": "c3-one-down-ff88293a-27",
+      "user_id": 121
+    },
+    {
+      "username": "c3-one-down-ff88293a-28",
+      "user_id": 122
+    },
+    {
+      "username": "c3-one-down-ff88293a-29",
+      "user_id": 123
+    },
+    {
+      "username": "c3-one-down-ff88293a-30",
+      "user_id": 124
+    },
+    {
+      "username": "c3-one-down-ff88293a-31",
+      "user_id": 125
+    },
+    {
+      "username": "c3-one-down-ff88293a-32",
+      "user_id": 126
+    },
+    {
+      "username": "c3-one-down-ff88293a-33",
+      "user_id": 127
+    },
+    {
+      "username": "c3-one-down-ff88293a-34",
+      "user_id": 128
+    },
+    {
+      "username": "c3-one-down-ff88293a-35",
+      "user_id": 129
+    },
+    {
+      "username": "c3-one-down-ff88293a-36",
+      "user_id": 130
+    },
+    {
+      "username": "c3-one-down-ff88293a-37",
+      "user_id": 131
+    },
+    {
+      "username": "c3-one-down-ff88293a-38",
+      "user_id": 132
+    },
+    {
+      "username": "c3-one-down-ff88293a-39",
+      "user_id": 133
+    },
+    {
+      "username": "c3-one-down-ff88293a-40",
+      "user_id": 134
+    }
+  ],
+  "gateway_admin": "admin1",
+  "prepared_at": "2026-12-15T04:06:19Z"
+}

@@ -84,6 +84,10 @@ x-identity-reg: &identity-reg
   volumes:
     - ./.dev-certs/identity:/run/certs:ro
     - ./.dev-certs/ca-public:/run/ca:ro
+# URLs AMQP de los tres nodos (escenario C3). Los clientes las recorren en orden
+# y rotan a la siguiente si una conexión falla. La variable singular histórica
+# sigue funcionando como respaldo en cada servicio.
+x-rabbitmq-uris: &rabbitmq-uris "amqp://guest:guest@rabbitmq-1:5672/%2f,amqp://guest:guest@rabbitmq-2:5672/%2f,amqp://guest:guest@rabbitmq-3:5672/%2f"
 
 # --- Prototipo 4: réplicas con nombre propio -------------------------------------
 # Gateway e Identity corren como `<servicio>-1..3` y no con `deploy.replicas`: cada
@@ -99,6 +103,42 @@ x-identity-reg: &identity-reg
 # réplicas de Identity por el alias `identity` de interop-net (DNS round-robin).
 # Los certificados de .dev-certs/<servicio> incluyen en su SAN el nombre lógico y
 # el de cada réplica (security/dev-certs/main.go).
+
+# --- Prototipo 4 · C1 Replication (Warm Spare) -----------------------------------
+# Auth (postgres) y Census (postgres-census) tienen cada una una réplica en
+# streaming replication: postgres-replica y postgres-census-replica. Los cuatro nodos
+# usan la imagen postgres-ha y se replican por una red propia de cada clúster
+# (pg-repl-net, pg-census-repl-net), donde solo existen los alias <nodo>-repl.
+# Failover (promueve la réplica y aísla el primario caído):
+#   python postgres-ha/failover.py status | auth | census | all
+# Demo «cae el primario → se promueve la réplica → login sigue funcionando»:
+#   python docs/p4-replication/demo_failover.py
+x-postgres-ha: &postgres-ha
+  build: ./postgres-ha
+  image: espivota/postgres-ha:dev
+  healthcheck:
+    test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+    interval: 3s
+    retries: 30
+    start_period: 60s
+
+x-pg-auth-env: &pg-auth-env
+  POSTGRES_DB: votaciones
+  POSTGRES_USER: votaciones
+  POSTGRES_PASSWORD: votaciones
+  HA_CLUSTER: auth
+  HA_REPL_SUBNET: 10.89.77.0/24
+  REPLICATION_USER: replicator
+  REPLICATION_PASSWORD: ${PG_REPLICATION_PASSWORD:-dev-only-replication}
+
+x-pg-census-env: &pg-census-env
+  POSTGRES_DB: census
+  POSTGRES_USER: census
+  POSTGRES_PASSWORD: census
+  HA_CLUSTER: census
+  HA_REPL_SUBNET: 10.89.81.0/24
+  REPLICATION_USER: replicator
+  REPLICATION_PASSWORD: ${PG_REPLICATION_PASSWORD:-dev-only-replication}
 
 x-identity-deps: &identity-deps
   dev-certificates:
@@ -117,8 +157,12 @@ x-identity: &identity
   image: espivota/identity:dev
   depends_on: *identity-deps
   environment:
-    DATABASE_URL: postgresql://votaciones:votaciones@postgres:5432/votaciones
-    IDENTITY_CENSUS_DATABASE_URL: postgresql://census:census@postgres-census:5432/census
+    # C1 Warm Spare: cada URL lista el primario y su réplica. libpq prueba los
+    # hosts en orden y se queda con el que acepta escrituras
+    # (target_session_attrs=read-write); con pool_pre_ping, Identity se reconecta
+    # sola al nodo promovido sin reiniciarse ni cambiar la URL.
+    DATABASE_URL: "postgresql://votaciones:votaciones@/votaciones?host=postgres:5432&host=postgres-replica:5432&target_session_attrs=read-write&connect_timeout=2"
+    IDENTITY_CENSUS_DATABASE_URL: "postgresql://census:census@/census?host=postgres-census:5432&host=postgres-census-replica:5432&target_session_attrs=read-write&connect_timeout=2"
     IDENTITY_BLIND_SIGNATURE_URL: http://blind-signature:8100
     IDENTITY_BLIND_SIGNATURE_API_KEY: ${BLINDSIG_API_KEY:-dev-only-blindsig-token}
     IDENTITY_BALLOT_GRPC_ADDR: ballot:9091
@@ -262,38 +306,79 @@ services:
     # Solo escribe archivos: no necesita red.
     network_mode: none
 
+  # --- Auth: primario + réplica en streaming replication (Warm Spare, C1) -------
+  # Los dos nodos son simétricos: quién es el primario lo dice el volumen pg-ha-state
+  # (ver postgres-ha/entrypoint-ha.sh). Identity lista los dos en su DATABASE_URL y se
+  # conecta al que acepte escrituras. Failover: python postgres-ha/failover.py auth
   postgres:
-    image: postgres:16-alpine
+    <<: *postgres-ha
     environment:
-      POSTGRES_DB: votaciones
-      POSTGRES_USER: votaciones
-      POSTGRES_PASSWORD: votaciones
+      <<: *pg-auth-env
+      HA_NODE: postgres
+      HA_PEER: postgres-replica
+      HA_INITIAL_ROLE: primary
     volumes:
       - postgres-data:/var/lib/postgresql/data
+      - pg-ha-state:/ha
       # Solo se ejecutan la primera vez, con el volumen vacío.
       - ./identity/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
       - ./identity/seed_dev_users.sql:/docker-entrypoint-initdb.d/02-seed_dev_users.sql:ro
-    networks: [identity-data-net]
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U votaciones -d votaciones"]
-      interval: 3s
-      retries: 30
+    networks:
+      identity-data-net: {}
+      pg-repl-net:
+        aliases: [postgres-repl]
 
-  # Census: base del padrón electoral, separada de la de Auth/Identity (vista C&C).
-  postgres-census:
-    image: postgres:16-alpine
+  postgres-replica:
+    <<: *postgres-ha
     environment:
-      POSTGRES_DB: census
-      POSTGRES_USER: census
-      POSTGRES_PASSWORD: census
+      <<: *pg-auth-env
+      HA_NODE: postgres-replica
+      HA_PEER: postgres
+      HA_INITIAL_ROLE: replica
+    volumes:
+      - postgres-replica-data:/var/lib/postgresql/data
+      - pg-ha-state:/ha
+      # Por simetría: si alguna vez arranca como primario con el volumen vacío.
+      - ./identity/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+      - ./identity/seed_dev_users.sql:/docker-entrypoint-initdb.d/02-seed_dev_users.sql:ro
+    networks:
+      identity-data-net: {}   # Identity la usa cuando se promueve
+      pg-repl-net:
+        aliases: [postgres-replica-repl]
+
+  # --- Census: base del padrón electoral, separada de la de Auth/Identity (vista C&C).
+  # Mismo esquema de Warm Spare, con su propia red de replicación.
+  postgres-census:
+    <<: *postgres-ha
+    environment:
+      <<: *pg-census-env
+      HA_NODE: postgres-census
+      HA_PEER: postgres-census-replica
+      HA_INITIAL_ROLE: primary
     volumes:
       - census-data:/var/lib/postgresql/data
+      - pg-ha-state:/ha
       - ./census/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
-    networks: [identity-data-net]
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U census -d census"]
-      interval: 3s
-      retries: 30
+    networks:
+      identity-data-net: {}
+      pg-census-repl-net:
+        aliases: [postgres-census-repl]
+
+  postgres-census-replica:
+    <<: *postgres-ha
+    environment:
+      <<: *pg-census-env
+      HA_NODE: postgres-census-replica
+      HA_PEER: postgres-census
+      HA_INITIAL_ROLE: replica
+    volumes:
+      - census-replica-data:/var/lib/postgresql/data
+      - pg-ha-state:/ha
+      - ./census/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+    networks:
+      identity-data-net: {}
+      pg-census-repl-net:
+        aliases: [postgres-census-replica-repl]
 
   # Firma ciega RSA. Solo es accesible desde Identity: sin `ports`, no se publica
   # al host y el Gateway no tiene ruta hacia él.
@@ -1331,7 +1416,7 @@ networks:
   signer-net:       { internal: true, ipam: { config: [{ subnet: 10.89.42.0/24 }] } }  # identity -> blind-signature
 
   # Cada base de datos solo la ve su dueño.
-  identity-data-net: { internal: true, ipam: { config: [{ subnet: 10.89.50.0/24 }] } }  # identity -> postgres, postgres-census
+  identity-data-net: { internal: true, ipam: { config: [{ subnet: 10.89.50.0/24 }] } }  # identity -> postgres, postgres-census y sus réplicas
   ballot-data-net:   { internal: true, ipam: { config: [{ subnet: 10.89.51.0/24 }] } }  # ballot -> mongo
   election-data-net: { internal: true, ipam: { config: [{ subnet: 10.89.52.0/24 }] } }  # election -> postgres-elections
   results-data-net:  { internal: true, ipam: { config: [{ subnet: 10.89.53.0/24 }] } }  # analytics -> mongo-results
@@ -1369,7 +1454,8 @@ networks:
   #   consul            tcp:8501:10.89.75.0/24 (registro y consultas de catálogo)
   #   rabbitmq-N        tcp:4369:10.89.76.0/24 y tcp:25672:10.89.76.0/24 (epmd y
   #                     tráfico del clúster) + tcp:5672 desde las mq-*-net de hoy
-  #   postgres-replica  ninguno de clientes; postgres: tcp:5432:10.89.77.0/24 (réplica)
+  #   postgres-replica  (en uso) sin sidecar, como los demás PostgreSQL; la replicación
+  #                     la limita pg_hba.conf a 10.89.77.0/24 (auth) y 10.89.81.0/24 (census)
   #   interop-adapter   (en uso) tcp:8000:10.89.35.0/24 desde el Gateway; identity-N
   #                     + tcp:8000:10.89.78.0/24; soap-registry tcp:8443:10.89.80.0/24
   waf-lb-net:        { internal: true, ipam: { config: [{ subnet: 10.89.70.0/24 }] } }  # (en uso, D1) waf -> lb-gateway
@@ -1381,14 +1467,18 @@ networks:
   # las demás se asignan en 10.89.75.128/25 para que ningún contenedor se la quite.
   discovery-net:     { internal: true, ipam: { config: [{ subnet: 10.89.75.0/24, ip_range: 10.89.75.128/25 }] } }  # servicios <-> consul
   mq-cluster-net:    { internal: true, ipam: { config: [{ subnet: 10.89.76.0/24 }] } }  # rabbitmq-1..3 entre sí
-  pg-repl-net:       { internal: true, ipam: { config: [{ subnet: 10.89.77.0/24 }] } }  # postgres -> postgres-replica
+  pg-repl-net:       { internal: true, ipam: { config: [{ subnet: 10.89.77.0/24 }] } }  # postgres <-> postgres-replica (streaming replication de Auth)
+  pg-census-repl-net: { internal: true, ipam: { config: [{ subnet: 10.89.81.0/24 }] } }  # postgres-census <-> postgres-census-replica
   interop-net:       { internal: true, ipam: { config: [{ subnet: 10.89.78.0/24 }] } }  # interop-adapter -> identity-N
   registry-net:      { internal: true, ipam: { config: [{ subnet: 10.89.80.0/24 }] } }  # interop-adapter -> soap-registry (externo)
   gw-peer-net:       { internal: true, ipam: { config: [{ subnet: 10.89.79.0/24 }] } }  # gateway-N <-> gateway-N (invalidación de sesiones)
 
 volumes:
   postgres-data:
+  postgres-replica-data:
   census-data:
+  census-replica-data:
+  pg-ha-state:         # quién es el primario de cada clúster (C1 Warm Spare)
   blind-signature-keys:
   mongo-data:
   identity-keys:
@@ -1398,3 +1488,7 @@ volumes:
   notifications-data:
   redis-data:
   consul-data:
+  # Escenario C3: un volumen por nodo; el tipo de cola no se puede cambiar in situ.
+  rabbitmq-1-data:
+  rabbitmq-2-data:
+  rabbitmq-3-data:

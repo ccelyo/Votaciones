@@ -1,0 +1,14 @@
+{
+  "label": "baseline",
+  "election_id": "4",
+  "requests": 40,
+  "accepted": 40,
+  "rejected": 0,
+  "elapsed_s": 38.429,
+  "status": {
+    "201": 40
+  },
+  "p50_ms": 3664,
+  "p95_ms": 5063,
+  "finished_at": "2026-12-15T03:47:09Z"
+}

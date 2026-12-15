@@ -1,0 +1,14 @@
+{
+  "label": "one-down",
+  "election_id": "5",
+  "requests": 40,
+  "accepted": 40,
+  "rejected": 0,
+  "elapsed_s": 53.676,
+  "status": {
+    "201": 40
+  },
+  "p50_ms": 5026,
+  "p95_ms": 8067,
+  "finished_at": "2026-12-15T04:08:09Z"
+}

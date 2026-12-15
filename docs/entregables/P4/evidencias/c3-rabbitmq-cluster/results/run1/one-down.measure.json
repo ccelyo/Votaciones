@@ -1,0 +1,13 @@
+{
+  "label": "one-down",
+  "election_id": "5",
+  "analytics_total_ballots": 40,
+  "polls": [
+    40,
+    40,
+    40,
+    40,
+    40
+  ],
+  "measured_at": "2026-12-15T04:10:58Z"
+}

@@ -1,0 +1,280 @@
+# generado: 2026-12-15T03:48:49Z · commit cf99a84
+
+## rabbitmq-1
+Ping succeeded
+Basics
+
+Cluster name: rabbit@rabbitmq-1
+Total CPU cores available cluster-wide: 16
+
+Cluster Tags
+
+(none)
+
+Disk Nodes
+
+rabbit@rabbitmq-1
+rabbit@rabbitmq-2
+rabbit@rabbitmq-3
+
+Running Nodes
+
+rabbit@rabbitmq-1
+rabbit@rabbitmq-2
+rabbit@rabbitmq-3
+
+Versions
+
+rabbit@rabbitmq-1: RabbitMQ 4.4.0 on Erlang 29.1.2
+rabbit@rabbitmq-2:   on Erlang 
+rabbit@rabbitmq-3:   on Erlang 
+
+CPU Cores
+
+Node: rabbit@rabbitmq-1, available CPU cores: 16
+Node: rabbit@rabbitmq-2, available CPU cores: 0
+Node: rabbit@rabbitmq-3, available CPU cores: 0
+
+Maintenance status
+
+Node: rabbit@rabbitmq-1, status: not under maintenance
+Node: rabbit@rabbitmq-2, status: unknown
+Node: rabbit@rabbitmq-3, status: unknown
+
+Alarms
+
+(none)
+
+Network Partitions
+
+(none)
+
+Listeners
+
+Node: rabbit@rabbitmq-1, interface: [::], port: 15692, protocol: http/prometheus, purpose: Prometheus exporter API over HTTP
+Node: rabbit@rabbitmq-1, interface: [::], port: 15672, protocol: http, purpose: HTTP API
+Node: rabbit@rabbitmq-1, interface: [::], port: 25672, protocol: clustering, purpose: inter-node and CLI tool communication
+Node: rabbit@rabbitmq-1, interface: [::], port: 5672, protocol: amqp, purpose: AMQP 0-9-1 and AMQP 1.0
+
+Feature flags
+
+Flag: classic_mirrored_queue_version, state: enabled
+Flag: classic_queue_type_delivery_support, state: enabled
+Flag: detailed_queues_endpoint, state: enabled
+Flag: direct_exchange_routing_v2, state: enabled
+Flag: drop_unroutable_metric, state: enabled
+Flag: empty_basic_get_metric, state: enabled
+Flag: feature_flags_v2, state: enabled
+Flag: implicit_default_bindings, state: enabled
+Flag: khepri_db, state: enabled
+Flag: listener_records_in_ets, state: enabled
+Flag: maintenance_mode_status, state: enabled
+Flag: message_containers, state: enabled
+Flag: message_containers_deaths_v2, state: enabled
+Flag: quorum_queue, state: enabled
+Flag: quorum_queue_non_voters, state: enabled
+Flag: rabbit_exchange_type_local_random, state: enabled
+Flag: rabbitmq_4.0.0, state: enabled
+Flag: rabbitmq_4.1.0, state: enabled
+Flag: rabbitmq_4.2.0, state: enabled
+Flag: rabbitmq_4.3.0, state: enabled
+Flag: rabbitmq_4.4.0, state: enabled
+Flag: restart_streams, state: enabled
+Flag: stream_filtering, state: enabled
+Flag: stream_queue, state: enabled
+Flag: stream_sac_coordinator_unblock_group, state: enabled
+Flag: stream_single_active_consumer, state: enabled
+Flag: stream_update_config_command, state: enabled
+Flag: tie_binding_to_dest_with_keep_while_cond, state: enabled
+Flag: topic_binding_projection_v4, state: enabled
+Flag: topic_binding_projection_v5, state: enabled
+Flag: track_qq_members_uids, state: enabled
+Flag: tracking_records_in_ets, state: enabled
+Flag: user_limits, state: enabled
+Flag: virtual_host_metadata, state: enabled
+
+## rabbitmq-2
+Ping succeeded
+Basics
+
+Cluster name: rabbit@rabbitmq-2
+Total CPU cores available cluster-wide: 16
+
+Cluster Tags
+
+(none)
+
+Disk Nodes
+
+rabbit@rabbitmq-1
+rabbit@rabbitmq-2
+rabbit@rabbitmq-3
+
+Running Nodes
+
+rabbit@rabbitmq-1
+rabbit@rabbitmq-2
+rabbit@rabbitmq-3
+
+Versions
+
+rabbit@rabbitmq-2: RabbitMQ 4.4.0 on Erlang 29.1.2
+rabbit@rabbitmq-1:   on Erlang 
+rabbit@rabbitmq-3:   on Erlang 
+
+CPU Cores
+
+Node: rabbit@rabbitmq-2, available CPU cores: 16
+Node: rabbit@rabbitmq-1, available CPU cores: 0
+Node: rabbit@rabbitmq-3, available CPU cores: 0
+
+Maintenance status
+
+Node: rabbit@rabbitmq-2, status: not under maintenance
+Node: rabbit@rabbitmq-1, status: unknown
+Node: rabbit@rabbitmq-3, status: unknown
+
+Alarms
+
+(none)
+
+Network Partitions
+
+(none)
+
+Listeners
+
+Node: rabbit@rabbitmq-2, interface: [::], port: 15692, protocol: http/prometheus, purpose: Prometheus exporter API over HTTP
+Node: rabbit@rabbitmq-2, interface: [::], port: 15672, protocol: http, purpose: HTTP API
+Node: rabbit@rabbitmq-2, interface: [::], port: 25672, protocol: clustering, purpose: inter-node and CLI tool communication
+Node: rabbit@rabbitmq-2, interface: [::], port: 5672, protocol: amqp, purpose: AMQP 0-9-1 and AMQP 1.0
+
+Feature flags
+
+Flag: classic_mirrored_queue_version, state: enabled
+Flag: classic_queue_type_delivery_support, state: enabled
+Flag: detailed_queues_endpoint, state: enabled
+Flag: direct_exchange_routing_v2, state: enabled
+Flag: drop_unroutable_metric, state: enabled
+Flag: empty_basic_get_metric, state: enabled
+Flag: feature_flags_v2, state: enabled
+Flag: implicit_default_bindings, state: enabled
+Flag: khepri_db, state: enabled
+Flag: listener_records_in_ets, state: enabled
+Flag: maintenance_mode_status, state: enabled
+Flag: message_containers, state: enabled
+Flag: message_containers_deaths_v2, state: enabled
+Flag: quorum_queue, state: enabled
+Flag: quorum_queue_non_voters, state: enabled
+Flag: rabbit_exchange_type_local_random, state: enabled
+Flag: rabbitmq_4.0.0, state: enabled
+Flag: rabbitmq_4.1.0, state: enabled
+Flag: rabbitmq_4.2.0, state: enabled
+Flag: rabbitmq_4.3.0, state: enabled
+Flag: rabbitmq_4.4.0, state: enabled
+Flag: restart_streams, state: enabled
+Flag: stream_filtering, state: enabled
+Flag: stream_queue, state: enabled
+Flag: stream_sac_coordinator_unblock_group, state: enabled
+Flag: stream_single_active_consumer, state: enabled
+Flag: stream_update_config_command, state: enabled
+Flag: tie_binding_to_dest_with_keep_while_cond, state: enabled
+Flag: topic_binding_projection_v4, state: enabled
+Flag: topic_binding_projection_v5, state: enabled
+Flag: track_qq_members_uids, state: enabled
+Flag: tracking_records_in_ets, state: enabled
+Flag: user_limits, state: enabled
+Flag: virtual_host_metadata, state: enabled
+
+## rabbitmq-3
+Ping succeeded
+Basics
+
+Cluster name: rabbit@rabbitmq-3
+Total CPU cores available cluster-wide: 16
+
+Cluster Tags
+
+(none)
+
+Disk Nodes
+
+rabbit@rabbitmq-1
+rabbit@rabbitmq-2
+rabbit@rabbitmq-3
+
+Running Nodes
+
+rabbit@rabbitmq-1
+rabbit@rabbitmq-2
+rabbit@rabbitmq-3
+
+Versions
+
+rabbit@rabbitmq-3: RabbitMQ 4.4.0 on Erlang 29.1.2
+rabbit@rabbitmq-1:   on Erlang 
+rabbit@rabbitmq-2:   on Erlang 
+
+CPU Cores
+
+Node: rabbit@rabbitmq-3, available CPU cores: 16
+Node: rabbit@rabbitmq-1, available CPU cores: 0
+Node: rabbit@rabbitmq-2, available CPU cores: 0
+
+Maintenance status
+
+Node: rabbit@rabbitmq-3, status: not under maintenance
+Node: rabbit@rabbitmq-1, status: unknown
+Node: rabbit@rabbitmq-2, status: unknown
+
+Alarms
+
+(none)
+
+Network Partitions
+
+(none)
+
+Listeners
+
+Node: rabbit@rabbitmq-3, interface: [::], port: 15692, protocol: http/prometheus, purpose: Prometheus exporter API over HTTP
+Node: rabbit@rabbitmq-3, interface: [::], port: 15672, protocol: http, purpose: HTTP API
+Node: rabbit@rabbitmq-3, interface: [::], port: 25672, protocol: clustering, purpose: inter-node and CLI tool communication
+Node: rabbit@rabbitmq-3, interface: [::], port: 5672, protocol: amqp, purpose: AMQP 0-9-1 and AMQP 1.0
+
+Feature flags
+
+Flag: classic_mirrored_queue_version, state: enabled
+Flag: classic_queue_type_delivery_support, state: enabled
+Flag: detailed_queues_endpoint, state: enabled
+Flag: direct_exchange_routing_v2, state: enabled
+Flag: drop_unroutable_metric, state: enabled
+Flag: empty_basic_get_metric, state: enabled
+Flag: feature_flags_v2, state: enabled
+Flag: implicit_default_bindings, state: enabled
+Flag: khepri_db, state: enabled
+Flag: listener_records_in_ets, state: enabled
+Flag: maintenance_mode_status, state: enabled
+Flag: message_containers, state: enabled
+Flag: message_containers_deaths_v2, state: enabled
+Flag: quorum_queue, state: enabled
+Flag: quorum_queue_non_voters, state: enabled
+Flag: rabbit_exchange_type_local_random, state: enabled
+Flag: rabbitmq_4.0.0, state: enabled
+Flag: rabbitmq_4.1.0, state: enabled
+Flag: rabbitmq_4.2.0, state: enabled
+Flag: rabbitmq_4.3.0, state: enabled
+Flag: rabbitmq_4.4.0, state: enabled
+Flag: restart_streams, state: enabled
+Flag: stream_filtering, state: enabled
+Flag: stream_queue, state: enabled
+Flag: stream_sac_coordinator_unblock_group, state: enabled
+Flag: stream_single_active_consumer, state: enabled
+Flag: stream_update_config_command, state: enabled
+Flag: tie_binding_to_dest_with_keep_while_cond, state: enabled
+Flag: topic_binding_projection_v4, state: enabled
+Flag: topic_binding_projection_v5, state: enabled
+Flag: track_qq_members_uids, state: enabled
+Flag: tracking_records_in_ets, state: enabled
+Flag: user_limits, state: enabled
+Flag: virtual_host_metadata, state: enabled

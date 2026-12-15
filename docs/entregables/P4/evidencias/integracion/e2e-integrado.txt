@@ -1,0 +1,27 @@
+# e2e_vote.py sobre la arquitectura integrada de P4 (C1+C2+C3+C4+D1+D2+interop) — 2026-12-15T03:33:39Z — rama docs/p4-entrega-final cf99a84
+# 60 contenedores en ejecución
+POST /api/auth/login -> 200
+POST /api/auth/login/mfa -> 200
+POST /api/auth/login -> 200
+POST /api/auth/login/mfa -> 200
+GET /api/auth/me -> 200
+POST /api/elections -> 201
+{'election_id': '2', 'status': 'open'}
+POST /api/identity/elections/2/voters -> 201
+(201, {'user_id': 14, 'election_id': '2', 'is_eligible': True, 'has_voted': False})
+GET /api/ballots/elections/2/parameters -> 200
+POST /api/identity/tokens/blind -> 200
+{'kid': 'ce0f253b8621887d', 'variant': 'RSABSSA-SHA384-PSS-Randomized'}
+POST /api/ballots -> 201
+(201, {'election_id': '2', 'ballot_hash': 'EZfaD_Aw05vlhLtMSWqns3WsVhkLQh1qf2VSXH7i_Jw', 'receipt': '…', 'replayed': False})
+POST /api/ballots -> 200
+replay: 200
+POST /api/elections/2/close -> 200
+200
+POST /api/tally/elections/2 -> 200
+(200, {'election_id': '2', 'total_ballots': 1, 'invalid_ballots': 0, 'results': [{'option': 'candidata-1', 'votes': 1}, {'option': 'candidato-2', 'votes': 0}, {'option': 'voto-en-blanco', 'votes': 0}], 'tallied_at': '2026-12-15T03:33:47.46568809Z', 'event_id': '2af0a756-fe11-593e-bed1-5d347c96c38b', 'reused': False})
+POST /api/tally/elections/2 -> 200
+(200, {'election_id': '2', 'total_ballots': 1, 'invalid_ballots': 0, 'results': [{'option': 'candidata-1', 'votes': 1}, {'option': 'candidato-2', 'votes': 0}, {'option': 'voto-en-blanco', 'votes': 0}], 'tallied_at': '2026-12-15T03:33:47.46568809Z', 'event_id': '2af0a756-fe11-593e-bed1-5d347c96c38b', 'reused': True})
+GET /api/tally/elections/2 -> 200
+(200, {'election_id': '2', 'total_ballots': 1, 'invalid_ballots': 0, 'results': [{'option': 'candidata-1', 'votes': 1}, {'option': 'candidato-2', 'votes': 0}, {'option': 'voto-en-blanco', 'votes': 0}], 'tallied_at': '2026-12-15T03:33:47.46568809Z', 'event_id': '2af0a756-fe11-593e-bed1-5d347c96c38b', 'reused': False})
+ELECTION_ID 2

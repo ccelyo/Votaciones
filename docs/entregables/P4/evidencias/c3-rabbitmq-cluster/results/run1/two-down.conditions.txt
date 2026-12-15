@@ -1,0 +1,10 @@
+etiqueta: two-down
+modo: two-down
+fecha_utc: 2026-12-15T04:11:41Z
+commit: 11b4b9a
+carga: 40 papeletas, concurrencia 4
+gateway: https://localhost:8088
+rabbitmq-1: running
+rabbitmq-2: running
+rabbitmq-3: running
+versión: 4.4.0

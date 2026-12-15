@@ -1,0 +1,24 @@
+# colas de los tres nodos (nombre, tipo, durable, réplicas)
+
+## rabbitmq-1
+name	type	durable	members
+analytics.events	quorum	true	[rabbit@rabbitmq-1, rabbit@rabbitmq-2, rabbit@rabbitmq-3]
+notifications.tally.dlq	quorum	true	[rabbit@rabbitmq-1, rabbit@rabbitmq-2, rabbit@rabbitmq-3]
+notifications.votes.dlq	quorum	true	[rabbit@rabbitmq-1, rabbit@rabbitmq-2, rabbit@rabbitmq-3]
+gateway.cache-invalidation	quorum	true	[rabbit@rabbitmq-1, rabbit@rabbitmq-2, rabbit@rabbitmq-3]
+notifications.election	quorum	true	[rabbit@rabbitmq-1, rabbit@rabbitmq-2, rabbit@rabbitmq-3]
+gateway.cache-invalidation.dlq	quorum	true	[rabbit@rabbitmq-1, rabbit@rabbitmq-2, rabbit@rabbitmq-3]
+notifications.election.dlq	quorum	true	[rabbit@rabbitmq-1, rabbit@rabbitmq-2, rabbit@rabbitmq-3]
+notifications.identity.dlq	quorum	true	[rabbit@rabbitmq-1, rabbit@rabbitmq-2, rabbit@rabbitmq-3]
+analytics.events.dlq	quorum	true	[rabbit@rabbitmq-1, rabbit@rabbitmq-2, rabbit@rabbitmq-3]
+notifications.identity	quorum	true	[rabbit@rabbitmq-1, rabbit@rabbitmq-2, rabbit@rabbitmq-3]
+ballot.elections	quorum	true	[rabbit@rabbitmq-1, rabbit@rabbitmq-2, rabbit@rabbitmq-3]
+notifications.votes	quorum	true	[rabbit@rabbitmq-1, rabbit@rabbitmq-2, rabbit@rabbitmq-3]
+notifications.tally	quorum	true	[rabbit@rabbitmq-1, rabbit@rabbitmq-2, rabbit@rabbitmq-3]
+{:badrpc, {:timeout, 60.0, "Some queue(s) are unresponsive, use list_unresponsive_queues command."}}
+
+## rabbitmq-2
+{:badrpc, {:timeout, 60.0, "Some queue(s) are unresponsive, use list_unresponsive_queues command."}}
+
+## rabbitmq-3
+{:badrpc, {:timeout, 60.0, "Some queue(s) are unresponsive, use list_unresponsive_queues command."}}
